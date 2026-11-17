@@ -90,39 +90,57 @@ DECLARE
   v_old jsonb := to_jsonb(OLD);
   v_new jsonb := to_jsonb(NEW);
 BEGIN
-  IF NOT public.is_staf() OR public.is_admin() THEN
+  IF (SELECT auth.role()) = 'service_role'
+     OR (SELECT auth.uid()) IS NULL THEN
     RETURN NEW;
   END IF;
 
-  IF OLD.payment_status = 'menunggu_pembayaran'
-     AND NEW.payment_status = 'lunas' THEN
-    NEW.paid_at := now();
+  IF NEW.payment_status IS DISTINCT FROM OLD.payment_status THEN
+    IF OLD.payment_status = 'menunggu_pembayaran'
+       AND NEW.payment_status = 'lunas' THEN
+      NEW.paid_at := now();
 
-    IF OLD.payment_method <> 'kasir'
-       OR OLD.expires_at <= now()
-       OR NEW.paid_marked_by IS DISTINCT FROM (SELECT auth.uid())
-       OR NEW.kitchen_status IS DISTINCT FROM 'baru'
-       OR v_old - ARRAY['payment_status', 'paid_at', 'paid_marked_by', 'kitchen_status', 'updated_at']
-          IS DISTINCT FROM
-          v_new - ARRAY['payment_status', 'paid_at', 'paid_marked_by', 'kitchen_status', 'updated_at'] THEN
-      RAISE EXCEPTION 'Staf hanya dapat menandai pembayaran kasir yang belum kedaluwarsa';
+      IF OLD.payment_method <> 'kasir'
+         OR OLD.expires_at <= now()
+         OR NEW.paid_marked_by IS DISTINCT FROM (SELECT auth.uid())
+         OR NEW.kitchen_status IS DISTINCT FROM 'baru'
+         OR v_old - ARRAY['payment_status', 'paid_at', 'paid_marked_by', 'kitchen_status', 'updated_at']
+            IS DISTINCT FROM
+            v_new - ARRAY['payment_status', 'paid_at', 'paid_marked_by', 'kitchen_status', 'updated_at'] THEN
+        RAISE EXCEPTION 'Pembayaran hanya dapat ditandai lunas untuk kasir yang belum kedaluwarsa';
+      END IF;
+
+      RETURN NEW;
     END IF;
 
+    IF OLD.payment_status = 'lunas'
+       AND NEW.payment_status = 'perlu_dikembalikan' THEN
+      IF OLD.kitchen_status NOT IN ('baru', 'sedang_disiapkan')
+         OR NEW.kitchen_status <> 'dibatalkan'
+         OR NEW.cancel_reason IS NULL
+         OR v_old - ARRAY['payment_status', 'kitchen_status', 'cancel_reason', 'cancel_note', 'updated_at']
+            IS DISTINCT FROM
+            v_new - ARRAY['payment_status', 'kitchen_status', 'cancel_reason', 'cancel_note', 'updated_at'] THEN
+        RAISE EXCEPTION 'Pesanan hanya dapat dibatalkan sebelum status siap dan dengan alasan';
+      END IF;
+
+      RETURN NEW;
+    END IF;
+
+    RAISE EXCEPTION 'Perubahan status pembayaran harus berasal dari server atau pembayaran kasir';
+  END IF;
+
+  IF NEW.paid_at IS DISTINCT FROM OLD.paid_at
+     OR NEW.paid_marked_by IS DISTINCT FROM OLD.paid_marked_by THEN
+    RAISE EXCEPTION 'Informasi pelunasan hanya dapat diubah saat pembayaran tervalidasi';
+  END IF;
+
+  IF public.is_admin() THEN
     RETURN NEW;
   END IF;
 
-  IF OLD.payment_status = 'lunas'
-     AND NEW.payment_status = 'perlu_dikembalikan' THEN
-    IF OLD.kitchen_status NOT IN ('baru', 'sedang_disiapkan')
-       OR NEW.kitchen_status <> 'dibatalkan'
-       OR NEW.cancel_reason IS NULL
-       OR v_old - ARRAY['payment_status', 'kitchen_status', 'cancel_reason', 'cancel_note', 'updated_at']
-          IS DISTINCT FROM
-          v_new - ARRAY['payment_status', 'kitchen_status', 'cancel_reason', 'cancel_note', 'updated_at'] THEN
-      RAISE EXCEPTION 'Pesanan hanya dapat dibatalkan sebelum status siap dan dengan alasan';
-    END IF;
-
-    RETURN NEW;
+  IF NOT public.is_staf() THEN
+    RAISE EXCEPTION 'Pengguna tidak berwenang mengubah pesanan';
   END IF;
 
   IF OLD.payment_status = 'lunas'

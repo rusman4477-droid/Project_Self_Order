@@ -28,7 +28,10 @@ BEGIN
     || '-'
     || to_char(v_local_date, 'DDMMYY')
     || '-'
-    || lpad(v_sequence::text, 3, '0');
+    || CASE
+      WHEN v_sequence < 1000 THEN lpad(v_sequence::text, 3, '0')
+      ELSE v_sequence::text
+    END;
 END;
 $$;
 

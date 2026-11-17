@@ -168,6 +168,11 @@ CREATE TABLE public.orders (
   ),
   CHECK (paid_marked_by IS NULL OR payment_method = 'kasir'),
   CHECK (
+    payment_method <> 'kasir'
+    OR payment_status NOT IN ('lunas', 'perlu_dikembalikan')
+    OR paid_marked_by IS NOT NULL
+  ),
+  CHECK (
     (kitchen_status = 'dibatalkan') = (cancel_reason IS NOT NULL)
   ),
   CHECK (cancel_note IS NULL OR length(cancel_note) <= 500)
