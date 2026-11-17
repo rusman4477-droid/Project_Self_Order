@@ -10,4 +10,9 @@
 - **Secret backend:** nama `SUPABASE_SERVICE_ROLE_KEY` dan `MIDTRANS_SERVER_KEY` hanya dicantumkan sebagai secret Edge Function di contoh lingkungan Supabase. Tidak ada nilainya di repositori.
 - **Versi toolchain:** menurunkan Vite ke 6.4.6 dan `@vitejs/plugin-react` ke 4.7.0. Versi 6.2.7 yang disarankan `npm audit` menambah advisory Vite lain, jadi dipilih patch terbaru yang aman dalam major 6.
 - **Advisory dependensi:** advisory high `picomatch` masih ada melalui dependensi development Vite dan TypeScript ESLint, tanpa versi upstream yang sudah ditambal. Downgrade tidak menghilangkannya; keputusan ini mengikuti permintaan downgrade tanpa beralih ke Vite yang memiliki advisory tambahan. Audit dependensi produksi tetap bersih.
+- **Status dapur sebelum pembayaran:** `orders.kitchen_status` bernilai `NULL` sampai pembayaran terverifikasi; saat lunas, status pertama menjadi `baru`. Constraint database mencegah order menunggu pembayaran masuk antrean dapur.
+- **Akses kode meja:** kode QR disimpan di `dining_tables.public_code` dan tidak dapat dibaca langsung oleh anon. Fungsi publik hanya mengembalikan ID/label meja aktif atau hasil validasi kode.
+- **Pembatasan peran database:** anon hanya membaca katalog aktif dan data publik melalui fungsi; staf memakai kebijakan RLS dan trigger untuk membatasi perubahan status, pelunasan kasir, panggilan, dan ketersediaan. Status lunas QRIS hanya dapat diubah oleh server.
+- **Nominal dan nomor pesanan:** seluruh nominal disimpan sebagai integer rupiah, tarif pajak/layanan sebagai basis poin integer. Nomor dialokasikan atomik per tanggal zona waktu kafe dan tidak menggunakan ulang nomor yang sudah teralokasi.
+- **Data order historis:** item order menyimpan snapshot nama, harga, opsi, catatan, dan subtotal. Percobaan pembayaran hanya menyimpan ringkasan notifikasi, bukan kredensial atau payload rahasia.
 

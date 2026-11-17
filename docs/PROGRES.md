@@ -4,7 +4,9 @@
 
 - [x] Prompt 1.1: struktur web, React/Vite/TypeScript strict, ESLint, Prettier, routing, kerangka 12 halaman, rewrite hosting, dan contoh lingkungan.
 - [x] `docs/PLAN_KONTEKS_MAKANKUY.md` tersedia dan dipertahankan sebagai acuan.
-- [ ] Fondasi Supabase tahap 1: skema, Row Level Security, seed, akun, dan konfigurasi Sandbox.
+- [x] Prompt 1.2: skema inti, enum, RLS peran, nomor pesanan atomik, fungsi publik meja, dan skrip uji SQL (lulus uji PGlite).
+- [ ] Verifikasi migrasi pada Supabase/PostgreSQL lokal; CLI Supabase dan PostgreSQL/Docker tidak tersedia di lingkungan ini.
+- [ ] Fondasi Supabase tahap 1: seed, akun, dan konfigurasi Sandbox.
 - [ ] Selesai seluruh Tahap 1 sesuai Bagian 13 plan.
 
 ## Tahap 2: Sesi pelanggan dan katalog
