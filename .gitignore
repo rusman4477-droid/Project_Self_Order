@@ -1,0 +1,22 @@
+# Dependencies and build output
+node_modules/
+web/dist/
+dist/
+
+# Environment files, except committed templates
+.env
+.env.*
+!.env.example
+web/.env
+web/.env.*
+!web/.env.example
+supabase/.env
+supabase/.env.*
+!supabase/.env.example
+
+# Local tooling
+.vercel/
+supabase/.temp/
+*.log
+.DS_Store
+Thumbs.db
