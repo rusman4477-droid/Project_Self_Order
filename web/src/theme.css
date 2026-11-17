@@ -1,0 +1,29 @@
+:root {
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-text: #1f2937;
+  --color-text-muted: #4b5563;
+  --color-border: #e5e7eb;
+  --color-orange: #f97316;
+  --color-orange-strong: #c2410c;
+  --color-orange-soft: #fff7ed;
+  --color-red: #dc2626;
+  --color-red-soft: #fef2f2;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+
+  --shadow-sm: 0 1px 3px rgb(31 41 55 / 8%);
+  --shadow-panel: 0 -8px 24px rgb(31 41 55 / 14%);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  --tap-size: 44px;
+}
