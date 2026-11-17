@@ -166,6 +166,38 @@ VALUES (
   'Komentar privat uji RLS'
 );
 
+DO $$
+DECLARE
+  v_count integer;
+BEGIN
+  SELECT count(*) INTO v_count
+  FROM pg_class AS relation
+  JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+  WHERE namespace.nspname = 'public'
+    AND relation.relname IN (
+      'cafe_settings',
+      'dining_tables',
+      'categories',
+      'products',
+      'option_groups',
+      'option_choices',
+      'product_option_groups',
+      'staff_profiles',
+      'orders',
+      'order_items',
+      'payment_attempts',
+      'feedback',
+      'waiter_calls',
+      'order_number_counters'
+    )
+    AND relation.relrowsecurity;
+
+  IF v_count <> 14 THEN
+    RAISE EXCEPTION 'GAGAL: RLS tidak aktif pada semua tabel aplikasi';
+  END IF;
+END;
+$$;
+
 SET LOCAL ROLE anon;
 
 DO $$
