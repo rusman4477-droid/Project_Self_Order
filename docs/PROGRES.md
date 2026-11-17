@@ -5,8 +5,12 @@
 - [x] Prompt 1.1: struktur web, React/Vite/TypeScript strict, ESLint, Prettier, routing, kerangka 12 halaman, rewrite hosting, dan contoh lingkungan.
 - [x] `docs/PLAN_KONTEKS_MAKANKUY.md` tersedia dan dipertahankan sebagai acuan.
 - [x] Prompt 1.2: skema inti, enum, RLS peran, nomor pesanan atomik, fungsi publik meja, dan skrip uji SQL (lulus uji PGlite).
-- [ ] Verifikasi migrasi pada Supabase/PostgreSQL lokal; CLI Supabase dan PostgreSQL/Docker tidak tersedia di lingkungan ini.
-- [ ] Fondasi Supabase tahap 1: seed, akun, dan konfigurasi Sandbox.
+- [x] Verifikasi migrasi dan uji RLS pada PostgreSQL lokal; CLI Supabase tidak tersedia, database lokal dijalankan melalui Docker.
+- [x] Prompt 1.3: seed pengaturan, 10 meja, 16 menu, grup opsi, dan 8 order contoh; seed dijalankan dua kali tanpa duplikasi.
+- [x] Skrip akun contoh dan pencetakan URL QR dibuat; autentikasi end-to-end masih menunggu `.env` lokal.
+- [x] Uji regresi RLS Prompt 1.2 tetap lulus setelah fixture kode meja dan nomor order diisolasi dari seed.
+- [ ] Buat dan uji login akun `admin@contoh.test` serta `staf@contoh.test` setelah variabel lokal `.env` diisi.
+- [ ] Konfigurasi akun Midtrans Sandbox.
 - [ ] Selesai seluruh Tahap 1 sesuai Bagian 13 plan.
 
 ## Tahap 2: Sesi pelanggan dan katalog
