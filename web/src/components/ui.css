@@ -1,0 +1,118 @@
+.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  padding: 0.75rem var(--space-4);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.ui-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.ui-button--primary {
+  color: #ffffff;
+  background: var(--color-orange-strong);
+  border-color: var(--color-orange-strong);
+}
+
+.ui-button--secondary {
+  color: var(--color-text);
+  background: var(--color-bg);
+  border-color: var(--color-border);
+}
+
+.ui-button--danger {
+  color: #ffffff;
+  background: var(--color-red);
+  border-color: var(--color-red);
+}
+
+.ui-field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.ui-field__label {
+  font-weight: 600;
+}
+
+.ui-field__input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0.75rem var(--space-3);
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+.ui-field__input[aria-invalid='true'] {
+  border-color: var(--color-red);
+}
+
+.ui-field__help,
+.ui-field__error {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.ui-field__help {
+  color: var(--color-text-muted);
+}
+
+.ui-field__error {
+  color: var(--color-red);
+  font-weight: 600;
+}
+
+.ui-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-4);
+}
+
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 0.25rem var(--space-2);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.ui-badge--neutral {
+  color: var(--color-text);
+  background: var(--color-bg);
+  border-color: var(--color-border);
+}
+
+.ui-badge--success {
+  color: #166534;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.ui-badge--warning {
+  color: #92400e;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.ui-badge--danger {
+  color: #991b1b;
+  background: var(--color-red-soft);
+  border-color: #fecaca;
+}

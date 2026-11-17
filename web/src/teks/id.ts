@@ -1,6 +1,11 @@
 export const teks = {
   placeholder: 'Kerangka halaman. Fitur belum tersedia pada tahap ini.',
   homeLink: 'Kembali ke halaman awal',
+  ui: {
+    loading: 'Memuat',
+    retry: 'Coba lagi',
+    close: 'Tutup',
+  },
   pages: {
     start: {
       title: 'Mulai Pesanan',
