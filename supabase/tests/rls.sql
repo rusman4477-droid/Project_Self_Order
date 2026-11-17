@@ -63,10 +63,35 @@ VALUES (true, 'Makan Kuy RLS Test', 0, 0)
 ON CONFLICT (singleton) DO UPDATE
 SET display_name = EXCLUDED.display_name;
 
+DO $$
+DECLARE
+  v_code text;
+BEGIN
+  LOOP
+    SELECT string_agg(
+      substr(
+        '23456789abcdefghjkmnpqrstuvwxyz',
+        floor(random() * 31)::integer + 1,
+        1
+      ),
+      '' ORDER BY code_position.position
+    )
+    INTO v_code
+    FROM generate_series(1, 8) AS code_position(position);
+
+    EXIT WHEN NOT EXISTS (
+      SELECT 1 FROM public.dining_tables WHERE public_code = v_code
+    );
+  END LOOP;
+
+  PERFORM set_config('makankuy_test.table_code', v_code, true);
+END;
+$$;
+
 INSERT INTO public.dining_tables (id, public_code, label)
 VALUES (
   current_setting('makankuy_test.table_id')::uuid,
-  '23456789',
+  current_setting('makankuy_test.table_code'),
   'Meja RLS Test'
 );
 
@@ -103,7 +128,7 @@ INSERT INTO public.orders (
 VALUES (
   current_setting('makankuy_test.order_id')::uuid,
   gen_random_uuid(),
-  'MK-181126-901',
+  'MK-181126-991',
   'Pengujian RLS',
   current_setting('makankuy_test.table_id')::uuid,
   'baru',
@@ -134,7 +159,7 @@ VALUES
   (
     current_setting('makankuy_test.cash_order_id')::uuid,
     gen_random_uuid(),
-    'MK-181126-902',
+    'MK-181126-992',
     'Uji pembayaran kasir',
     current_setting('makankuy_test.table_id')::uuid,
     'menunggu_pembayaran',
@@ -147,7 +172,7 @@ VALUES
   (
     current_setting('makankuy_test.qris_order_id')::uuid,
     gen_random_uuid(),
-    'MK-181126-903',
+    'MK-181126-993',
     'Uji pembayaran QRIS',
     current_setting('makankuy_test.table_id')::uuid,
     'menunggu_pembayaran',
@@ -236,7 +261,9 @@ BEGIN
 
   SELECT EXISTS (
     SELECT 1
-    FROM public.validate_table_code('23456789')
+    FROM public.validate_table_code(
+      current_setting('makankuy_test.table_code')
+    )
     WHERE is_valid
   )
   INTO v_found;
