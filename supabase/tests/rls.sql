@@ -1,0 +1,384 @@
+BEGIN;
+
+SELECT set_config('makankuy_test.admin_id', gen_random_uuid()::text, true);
+SELECT set_config('makankuy_test.staff_id', gen_random_uuid()::text, true);
+SELECT set_config('makankuy_test.table_id', gen_random_uuid()::text, true);
+SELECT set_config('makankuy_test.category_id', gen_random_uuid()::text, true);
+SELECT set_config('makankuy_test.product_id', gen_random_uuid()::text, true);
+SELECT set_config('makankuy_test.order_id', gen_random_uuid()::text, true);
+SELECT set_config('makankuy_test.cash_order_id', gen_random_uuid()::text, true);
+SELECT set_config('makankuy_test.qris_order_id', gen_random_uuid()::text, true);
+SELECT set_config('makankuy_test.feedback_id', gen_random_uuid()::text, true);
+
+INSERT INTO auth.users (
+  id,
+  aud,
+  role,
+  email,
+  encrypted_password,
+  email_confirmed_at,
+  raw_app_meta_data,
+  raw_user_meta_data,
+  created_at,
+  updated_at
+)
+VALUES
+  (
+    current_setting('makankuy_test.admin_id')::uuid,
+    'authenticated',
+    'authenticated',
+    'admin-' || current_setting('makankuy_test.admin_id') || '@rls.test',
+    '',
+    now(),
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    '{}'::jsonb,
+    now(),
+    now()
+  ),
+  (
+    current_setting('makankuy_test.staff_id')::uuid,
+    'authenticated',
+    'authenticated',
+    'staff-' || current_setting('makankuy_test.staff_id') || '@rls.test',
+    '',
+    now(),
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    '{}'::jsonb,
+    now(),
+    now()
+  );
+
+INSERT INTO public.staff_profiles (user_id, role)
+VALUES
+  (current_setting('makankuy_test.admin_id')::uuid, 'admin'),
+  (current_setting('makankuy_test.staff_id')::uuid, 'staf');
+
+INSERT INTO public.cafe_settings (
+  singleton,
+  display_name,
+  tax_basis_points,
+  service_fee_basis_points
+)
+VALUES (true, 'Makan Kuy RLS Test', 0, 0)
+ON CONFLICT (singleton) DO UPDATE
+SET display_name = EXCLUDED.display_name;
+
+INSERT INTO public.dining_tables (id, public_code, label)
+VALUES (
+  current_setting('makankuy_test.table_id')::uuid,
+  '23456789',
+  'Meja RLS Test'
+);
+
+INSERT INTO public.categories (id, name)
+VALUES (
+  current_setting('makankuy_test.category_id')::uuid,
+  'Kategori RLS Test'
+);
+
+INSERT INTO public.products (id, category_id, name, price_rupiah)
+VALUES (
+  current_setting('makankuy_test.product_id')::uuid,
+  current_setting('makankuy_test.category_id')::uuid,
+  'Produk RLS Test',
+  25000
+);
+
+INSERT INTO public.orders (
+  id,
+  token,
+  order_number,
+  customer_name,
+  table_id,
+  kitchen_status,
+  payment_status,
+  payment_method,
+  fulfillment_mode,
+  subtotal_rupiah,
+  total_rupiah,
+  expires_at,
+  paid_at,
+  paid_marked_by
+)
+VALUES (
+  current_setting('makankuy_test.order_id')::uuid,
+  gen_random_uuid(),
+  'MK-181126-901',
+  'Pengujian RLS',
+  current_setting('makankuy_test.table_id')::uuid,
+  'baru',
+  'lunas',
+  'kasir',
+  'antar',
+  25000,
+  25000,
+  now() + interval '15 minutes',
+  now(),
+  current_setting('makankuy_test.staff_id')::uuid
+);
+
+INSERT INTO public.orders (
+  id,
+  token,
+  order_number,
+  customer_name,
+  table_id,
+  payment_status,
+  payment_method,
+  fulfillment_mode,
+  subtotal_rupiah,
+  total_rupiah,
+  expires_at
+)
+VALUES
+  (
+    current_setting('makankuy_test.cash_order_id')::uuid,
+    gen_random_uuid(),
+    'MK-181126-902',
+    'Uji pembayaran kasir',
+    current_setting('makankuy_test.table_id')::uuid,
+    'menunggu_pembayaran',
+    'kasir',
+    'antar',
+    25000,
+    25000,
+    now() + interval '15 minutes'
+  ),
+  (
+    current_setting('makankuy_test.qris_order_id')::uuid,
+    gen_random_uuid(),
+    'MK-181126-903',
+    'Uji pembayaran QRIS',
+    current_setting('makankuy_test.table_id')::uuid,
+    'menunggu_pembayaran',
+    'qris',
+    'antar',
+    25000,
+    25000,
+    now() + interval '15 minutes'
+  );
+
+INSERT INTO public.feedback (id, order_id, rating, private_comment)
+VALUES (
+  current_setting('makankuy_test.feedback_id')::uuid,
+  current_setting('makankuy_test.order_id')::uuid,
+  4,
+  'Komentar privat uji RLS'
+);
+
+SET LOCAL ROLE anon;
+
+DO $$
+DECLARE
+  v_found boolean;
+BEGIN
+  BEGIN
+    PERFORM 1 FROM public.orders;
+    IF FOUND THEN
+      RAISE EXCEPTION 'GAGAL: anon dapat membaca order';
+    END IF;
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      NULL;
+  END;
+
+  BEGIN
+    PERFORM public_code FROM public.dining_tables;
+    IF FOUND THEN
+      RAISE EXCEPTION 'GAGAL: anon dapat membaca kode publik meja';
+    END IF;
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      NULL;
+  END;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.products
+    WHERE id = current_setting('makankuy_test.product_id')::uuid
+  )
+  INTO v_found;
+  IF NOT v_found THEN
+    RAISE EXCEPTION 'GAGAL: anon tidak dapat membaca menu aktif';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.validate_table_code('23456789')
+    WHERE is_valid
+  )
+  INTO v_found;
+  IF NOT v_found THEN
+    RAISE EXCEPTION 'GAGAL: validasi kode meja aktif';
+  END IF;
+END;
+$$;
+
+RESET ROLE;
+SET LOCAL ROLE service_role;
+
+DO $$
+DECLARE
+  v_first text;
+  v_second text;
+  v_prefix text;
+BEGIN
+  v_first := public.next_order_number();
+  v_second := public.next_order_number();
+  v_prefix := 'MK-' || to_char(
+    (statement_timestamp() AT TIME ZONE 'Asia/Makassar')::date,
+    'DDMMYY'
+  ) || '-';
+
+  IF v_first <> v_prefix || '001'
+     OR v_second <> v_prefix || '002' THEN
+    RAISE EXCEPTION 'GAGAL: nomor pesanan tidak berurutan atau format salah';
+  END IF;
+END;
+$$;
+
+RESET ROLE;
+INSERT INTO public.order_number_counters (local_order_date, next_number)
+VALUES (
+  (statement_timestamp() AT TIME ZONE 'Asia/Makassar')::date,
+  1000
+)
+ON CONFLICT (local_order_date) DO UPDATE SET next_number = 1000;
+SET LOCAL ROLE service_role;
+
+DO $$
+DECLARE
+  v_number text;
+  v_prefix text;
+BEGIN
+  v_number := public.next_order_number();
+  v_prefix := 'MK-' || to_char(
+    (statement_timestamp() AT TIME ZONE 'Asia/Makassar')::date,
+    'DDMMYY'
+  ) || '-';
+
+  IF v_number <> v_prefix || '1000' THEN
+    RAISE EXCEPTION 'GAGAL: nomor pesanan empat digit tidak terbentuk';
+  END IF;
+END;
+$$;
+
+RESET ROLE;
+SELECT set_config(
+  'request.jwt.claim.sub',
+  current_setting('makankuy_test.staff_id'),
+  true
+);
+SET LOCAL ROLE authenticated;
+
+DO $$
+DECLARE
+  v_count integer;
+  v_rows integer;
+  v_rejected boolean := false;
+BEGIN
+  SELECT count(*) INTO v_count FROM public.feedback;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'GAGAL: staf dapat membaca feedback privat';
+  END IF;
+
+  UPDATE public.cafe_settings
+  SET display_name = 'Perubahan oleh staf'
+  WHERE singleton;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 0 THEN
+    RAISE EXCEPTION 'GAGAL: staf dapat mengubah pengaturan kafe';
+  END IF;
+
+  UPDATE public.products
+  SET is_available = false
+  WHERE id = current_setting('makankuy_test.product_id')::uuid;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 1 THEN
+    RAISE EXCEPTION 'GAGAL: staf tidak dapat mengubah ketersediaan produk';
+  END IF;
+
+  BEGIN
+    UPDATE public.products
+    SET price_rupiah = price_rupiah + 1000
+    WHERE id = current_setting('makankuy_test.product_id')::uuid;
+  EXCEPTION
+    WHEN insufficient_privilege OR raise_exception THEN
+      v_rejected := true;
+  END;
+
+  IF NOT v_rejected THEN
+    SELECT price_rupiah INTO v_rows
+    FROM public.products
+    WHERE id = current_setting('makankuy_test.product_id')::uuid;
+    IF v_rows <> 25000 THEN
+      RAISE EXCEPTION 'GAGAL: staf dapat mengubah harga produk';
+    END IF;
+  END IF;
+
+  UPDATE public.orders
+  SET payment_status = 'lunas',
+      kitchen_status = 'baru',
+      paid_at = now(),
+      paid_marked_by = current_setting('makankuy_test.staff_id')::uuid
+  WHERE id = current_setting('makankuy_test.cash_order_id')::uuid;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 1 THEN
+    RAISE EXCEPTION 'GAGAL: staf tidak dapat menandai pembayaran kasir lunas';
+  END IF;
+
+  v_rejected := false;
+  BEGIN
+    UPDATE public.orders
+    SET payment_status = 'lunas',
+        kitchen_status = 'baru',
+        paid_at = now(),
+        paid_marked_by = current_setting('makankuy_test.staff_id')::uuid
+    WHERE id = current_setting('makankuy_test.qris_order_id')::uuid;
+  EXCEPTION
+    WHEN raise_exception THEN
+      v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'GAGAL: staf dapat menandai QRIS lunas tanpa verifikasi server';
+  END IF;
+END;
+$$;
+
+RESET ROLE;
+SELECT set_config(
+  'request.jwt.claim.sub',
+  current_setting('makankuy_test.admin_id'),
+  true
+);
+SET LOCAL ROLE authenticated;
+
+DO $$
+DECLARE
+  v_count integer;
+  v_rows integer;
+BEGIN
+  SELECT count(*) INTO v_count FROM public.feedback;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'GAGAL: admin tidak dapat membaca feedback';
+  END IF;
+
+  UPDATE public.cafe_settings
+  SET display_name = 'Pengaturan diubah admin'
+  WHERE singleton;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 1 THEN
+    RAISE EXCEPTION 'GAGAL: admin tidak dapat mengubah pengaturan kafe';
+  END IF;
+
+  UPDATE public.products
+  SET price_rupiah = price_rupiah + 1000
+  WHERE id = current_setting('makankuy_test.product_id')::uuid;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 1 THEN
+    RAISE EXCEPTION 'GAGAL: admin tidak dapat mengubah harga produk';
+  END IF;
+END;
+$$;
+
+ROLLBACK;
