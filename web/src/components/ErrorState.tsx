@@ -1,4 +1,5 @@
 import { Button } from './Button'
+import { teks } from '../teks/id'
 
 type ErrorStateProps = {
   title: string
@@ -11,7 +12,7 @@ export function ErrorState({
   title,
   description,
   onRetry,
-  retryLabel = 'Coba lagi',
+  retryLabel = teks.ui.retry,
 }: ErrorStateProps) {
   return (
     <section className="ui-state ui-state--error" role="alert">

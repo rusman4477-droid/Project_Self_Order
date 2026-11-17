@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from './Button'
+import { teks } from '../teks/id'
 
 type BottomSheetProps = {
   open: boolean
@@ -15,7 +16,7 @@ export function BottomSheet({
   title,
   children,
   onClose,
-  closeLabel = 'Tutup',
+  closeLabel = teks.ui.close,
 }: BottomSheetProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = 'bottom-sheet-title'

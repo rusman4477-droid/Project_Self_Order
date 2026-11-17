@@ -15,7 +15,8 @@
 
 ## Tahap 2: Sesi pelanggan dan katalog
 
-- [ ] Validasi meja, sesi pelanggan, pencarian/filter menu, keranjang, dan tema visual.
+- [x] Prompt 2.1: tema visual, komponen dasar, util Rupiah/WITA, kontras, dan tes interaksi dasar.
+- [ ] Validasi meja, sesi pelanggan, pencarian/filter menu, dan keranjang.
 
 ## Tahap 3: Checkout bayar-dulu
 
