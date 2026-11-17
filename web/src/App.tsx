@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
-import { Link, Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes, useParams } from 'react-router-dom'
+import { CustomerSessionGuard } from './components/CustomerSessionGuard'
+import { HomePage } from './pages/HomePage'
 import { teks } from './teks/id'
 
 type PageContent = {
@@ -34,13 +36,32 @@ function InvalidLinkPage() {
   )
 }
 
+function CodeHomePage() {
+  const { kode } = useParams()
+  return <HomePage key={kode} />
+}
+
 function App() {
   return (
     <Routes>
-      <Route path="/" element={<PageSkeleton page={teks.pages.start} />} />
-      <Route path="/m/:kode" element={<PageSkeleton page={teks.pages.start} />} />
-      <Route path="/menu" element={<PageSkeleton page={teks.pages.menu} />} />
-      <Route path="/keranjang" element={<PageSkeleton page={teks.pages.cart} />} />
+      <Route path="/" element={<HomePage />} />
+      <Route path="/m/:kode" element={<CodeHomePage />} />
+      <Route
+        path="/menu"
+        element={
+          <CustomerSessionGuard>
+            <PageSkeleton page={teks.pages.menu} />
+          </CustomerSessionGuard>
+        }
+      />
+      <Route
+        path="/keranjang"
+        element={
+          <CustomerSessionGuard>
+            <PageSkeleton page={teks.pages.cart} />
+          </CustomerSessionGuard>
+        }
+      />
       <Route
         path="/status/:token"
         element={<PageSkeleton page={teks.pages.status} />}
