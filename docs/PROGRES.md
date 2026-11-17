@@ -16,7 +16,8 @@
 ## Tahap 2: Sesi pelanggan dan katalog
 
 - [x] Prompt 2.1: tema visual, komponen dasar, util Rupiah/WITA, kontras, dan tes interaksi dasar.
-- [ ] Validasi meja, sesi pelanggan, pencarian/filter menu, dan keranjang.
+- [x] Prompt 2.2: sesi nama dan meja, validasi kode QR melalui RPC, pemilih meja aktif, persistensi lokal, dan guard katalog/keranjang.
+- [ ] Katalog menu, pencarian/filter, dan keranjang.
 
 ## Tahap 3: Checkout bayar-dulu
 
