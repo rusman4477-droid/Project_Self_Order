@@ -1,0 +1,138 @@
+.home-page {
+  box-sizing: border-box;
+  min-height: 100svh;
+  padding: clamp(2rem, 8vh, 5rem) 1rem 2rem;
+  background: var(--color-bg);
+}
+
+.home-content {
+  width: min(100%, 34rem);
+  margin-inline: auto;
+}
+
+.home-brand {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  margin-bottom: 2rem;
+}
+
+.home-brand__name {
+  color: var(--color-text);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.home-brand__logo {
+  display: block;
+  max-width: min(12rem, 100%);
+  max-height: 3rem;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.home-heading {
+  margin-bottom: 1.75rem;
+}
+
+.home-heading h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 7vw, 2.25rem);
+  line-height: 1.15;
+}
+
+.home-heading p {
+  margin: 0.75rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.home-state {
+  min-height: 5rem;
+  display: flex;
+  align-items: center;
+}
+
+.home-form-card {
+  padding: clamp(1rem, 5vw, 1.5rem);
+}
+
+.home-form-card form {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.home-table-fieldset {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.home-table-fieldset legend {
+  margin-bottom: 0.75rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.home-table-picker {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.home-table-picker label {
+  font-weight: 600;
+}
+
+.home-table-picker select {
+  width: 100%;
+  min-height: var(--tap-size);
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0.625rem 0.75rem;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+.home-table-confirmation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.home-table-label {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.home-inline-notice,
+.home-code-message {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.home-inline-notice {
+  color: var(--color-text-muted);
+}
+
+.home-code-message {
+  color: var(--color-red);
+  font-weight: 600;
+}
+
+.home-submit {
+  width: 100%;
+}
+
+@media (min-width: 40rem) {
+  .home-page {
+    padding-inline: 1.5rem;
+  }
+}
