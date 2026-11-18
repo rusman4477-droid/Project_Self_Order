@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { ErrorState } from '../components/ErrorState'
 import { Spinner } from '../components/Spinner'
+import { AdminLayout } from '../components/AdminLayout'
 import { AdminAuthProvider } from '../services/AdminAuthProvider'
 import { useAdminAuth } from '../services/useAdminAuth'
 import { teks } from '../teks/id'
@@ -138,21 +139,23 @@ function AdminRouteTree() {
         }
       />
       <Route element={<RequireAdminAuth />}>
-        <Route index element={<AdminPage page={teks.pages.adminOrders} />} />
-        <Route
-          path="pelayan"
-          element={<AdminPage page={teks.pages.adminWaiter} />}
-        />
-        <Route path="menu" element={<AdminPage page={teks.pages.adminMenu} />} />
-        <Route
-          path="feedback"
-          element={<AdminOnlyPage page={teks.pages.adminFeedback} />}
-        />
-        <Route
-          path="pengaturan"
-          element={<AdminOnlyPage page={teks.pages.adminSettings} />}
-        />
-        <Route path="*" element={<AdminPage page={teks.pages.invalid} />} />
+        <Route element={<AdminLayout />}>
+          <Route index element={<AdminPage page={teks.pages.adminOrders} />} />
+          <Route
+            path="pelayan"
+            element={<AdminPage page={teks.pages.adminWaiter} />}
+          />
+          <Route path="menu" element={<AdminPage page={teks.pages.adminMenu} />} />
+          <Route
+            path="feedback"
+            element={<AdminOnlyPage page={teks.pages.adminFeedback} />}
+          />
+          <Route
+            path="pengaturan"
+            element={<AdminOnlyPage page={teks.pages.adminSettings} />}
+          />
+          <Route path="*" element={<AdminPage page={teks.pages.invalid} />} />
+        </Route>
       </Route>
     </Routes>
   )
