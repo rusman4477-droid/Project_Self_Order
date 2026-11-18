@@ -1,0 +1,109 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { MenuProduct } from '../services/customerData'
+import {
+  addCartLine,
+  clearSavedCart,
+  decrementCart,
+  getCartItemCount,
+  getCartSubtotal,
+  getProductQuantity,
+  incrementCart,
+  loadCart,
+  reconcileCart,
+  saveCart,
+} from '../utils/cartStore'
+import type { CartLineItem } from '../utils/cartStore'
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error
+    ? error.message
+    : 'Penyimpanan keranjang tidak tersedia.'
+}
+
+export function useCartStore(products: MenuProduct[], menuLoaded: boolean) {
+  const [initialCart] = useState(() => {
+    try {
+      return { lines: loadCart(), error: null }
+    } catch (loadError) {
+      return { lines: [], error: errorMessage(loadError) }
+    }
+  })
+  const [storedLines, setStoredLines] = useState<CartLineItem[]>(initialCart.lines)
+  const [error, setError] = useState<string | null>(initialCart.error)
+  const lines = useMemo(
+    () => (menuLoaded ? reconcileCart(storedLines, products) : storedLines),
+    [menuLoaded, products, storedLines],
+  )
+
+  useEffect(() => {
+    if (!menuLoaded || error) return
+
+    let active = true
+    void Promise.resolve()
+      .then(() => saveCart(lines))
+      .catch((saveError: unknown) => {
+        if (active) setError(errorMessage(saveError))
+      })
+
+    return () => {
+      active = false
+    }
+  }, [error, lines, menuLoaded])
+
+  const commit = useCallback((nextLines: CartLineItem[]) => {
+    setStoredLines(nextLines)
+    try {
+      saveCart(nextLines)
+    } catch (saveError) {
+      setError(errorMessage(saveError))
+    }
+  }, [])
+
+  const add = useCallback(
+    (product: MenuProduct) => {
+      commit(incrementCart(lines, product))
+    },
+    [commit, lines],
+  )
+
+  const addConfigured = useCallback(
+    (
+      product: MenuProduct,
+      options: Parameters<typeof addCartLine>[2],
+      note: string,
+    ) => {
+      commit(addCartLine(lines, product, options, note))
+    },
+    [commit, lines],
+  )
+
+  const removeOne = useCallback(
+    (productId: string) => {
+      commit(decrementCart(lines, productId))
+    },
+    [commit, lines],
+  )
+
+  const reset = useCallback(() => {
+    try {
+      clearSavedCart()
+      setStoredLines([])
+      setError(null)
+    } catch (clearError) {
+      setError(errorMessage(clearError))
+    }
+  }, [])
+
+  return {
+    lines,
+    initialized: true,
+    error,
+    itemCount: getCartItemCount(lines),
+    subtotalRupiah: getCartSubtotal(lines),
+    quantityForProduct: (productId: string) => getProductQuantity(lines, productId),
+    add,
+    addConfigured,
+    removeOne,
+    reset,
+  }
+}
