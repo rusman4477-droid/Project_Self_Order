@@ -228,6 +228,7 @@ SET LOCAL ROLE anon;
 DO $$
 DECLARE
   v_found boolean;
+  v_table text;
 BEGIN
   BEGIN
     PERFORM 1 FROM public.orders;
@@ -249,14 +250,31 @@ BEGIN
       NULL;
   END;
 
+  FOREACH v_table IN ARRAY ARRAY[
+    'categories',
+    'products',
+    'option_groups',
+    'option_choices',
+    'product_option_groups'
+  ]
+  LOOP
+    BEGIN
+      EXECUTE format('SELECT 1 FROM public.%I LIMIT 1', v_table);
+      RAISE EXCEPTION 'GAGAL: anon dapat membaca tabel %', v_table;
+    EXCEPTION
+      WHEN insufficient_privilege THEN
+        NULL;
+    END;
+  END LOOP;
+
   SELECT EXISTS (
     SELECT 1
-    FROM public.products
-    WHERE id = current_setting('makankuy_test.product_id')::uuid
+    FROM public.get_public_menu()
+    WHERE product_id = current_setting('makankuy_test.product_id')::uuid
   )
   INTO v_found;
   IF NOT v_found THEN
-    RAISE EXCEPTION 'GAGAL: anon tidak dapat membaca menu aktif';
+    RAISE EXCEPTION 'GAGAL: RPC katalog tidak mengembalikan menu aktif';
   END IF;
 
   SELECT EXISTS (
