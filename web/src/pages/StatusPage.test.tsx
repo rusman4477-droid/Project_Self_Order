@@ -1,0 +1,245 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { StatusPage } from './StatusPage'
+import { getPublicMenu, getPublicProductOptions } from '../services/customerData'
+import type { MenuProduct } from '../services/customerData'
+import {
+  checkCustomerPaymentStatus,
+  createQrisPayment,
+  getCustomerOrder,
+  OrderRequestError,
+  switchCustomerOrderToCashier,
+} from '../services/orderData'
+import type { CustomerOrder } from '../services/orderData'
+import { getCustomerSession } from '../utils/customerSession'
+import { loadCart } from '../utils/cartStore'
+
+vi.mock('../services/orderData', () => ({
+  checkCustomerPaymentStatus: vi.fn(),
+  createQrisPayment: vi.fn(),
+  getCustomerOrder: vi.fn(),
+  isOrderToken: (value: string) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      value,
+    ),
+  OrderRequestError: class OrderRequestError extends Error {
+    code: string
+    constructor(code: string, message: string) {
+      super(message)
+      this.code = code
+    }
+  },
+  switchCustomerOrderToCashier: vi.fn(),
+}))
+
+vi.mock('../services/customerData', () => ({
+  getPublicMenu: vi.fn(),
+  getPublicProductOptions: vi.fn(),
+}))
+
+const token = '123e4567-e89b-42d3-a456-426614174000'
+const product: MenuProduct = {
+  id: 'product-1',
+  categoryId: 'coffee',
+  categoryName: 'Kopi',
+  name: 'Kopi Tarakan',
+  description: null,
+  priceRupiah: 23000,
+  imagePath: null,
+  isAvailable: true,
+  isTop: false,
+  isRecommended: false,
+  sortOrder: 1,
+  hasOptionGroups: false,
+}
+
+function order(overrides: Partial<CustomerOrder> = {}): CustomerOrder {
+  return {
+    orderNumber: 'MK-181126-001',
+    paymentStatus: 'menunggu_pembayaran',
+    kitchenStatus: null,
+    paymentMethod: 'qris',
+    fulfillmentMode: 'antar',
+    expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+    cancelReason: null,
+    cancelNote: null,
+    totalRupiah: 23000,
+    subtotalRupiah: 23000,
+    taxRupiah: 0,
+    serviceFeeRupiah: 0,
+    createdAt: new Date().toISOString(),
+    paidAt: null,
+    customerName: 'Rani',
+    tableId: 'table-1',
+    tableLabel: 'Meja 1',
+    cashEnabled: true,
+    latestAttemptStatus: 'menunggu_pembayaran',
+    qrCodeUrl: 'https://api.sandbox.midtrans.com/v2/gopay/tx/qr-code',
+    items: [
+      {
+        productId: 'product-1',
+        name: 'Kopi Tarakan',
+        unitPriceRupiah: 23000,
+        optionsTotalRupiah: 0,
+        quantity: 1,
+        options: [],
+        note: null,
+        subtotalRupiah: 23000,
+      },
+    ],
+    receipt: null,
+    ...overrides,
+  }
+}
+
+function StatusTarget() {
+  const { token: routeToken } = useParams()
+  return <p>keranjang:{routeToken ?? 'dibuka'}</p>
+}
+
+function renderStatus(path = `/status/${token}`) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/status/:token" element={<StatusPage />} />
+        <Route path="/keranjang" element={<StatusTarget />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('customer order status', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.clearAllMocks()
+    vi.mocked(getCustomerOrder).mockResolvedValue(order())
+    vi.mocked(createQrisPayment).mockResolvedValue({
+      qrCodeUrl: 'https://api.sandbox.midtrans.com/v2/gopay/tx/qr-code',
+      expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+    })
+    vi.mocked(checkCustomerPaymentStatus).mockResolvedValue()
+    vi.mocked(switchCustomerOrderToCashier).mockResolvedValue()
+    vi.mocked(getPublicMenu).mockResolvedValue({
+      categories: [],
+      products: [product],
+    })
+    vi.mocked(getPublicProductOptions).mockResolvedValue([])
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  it('shows the order number, QR payment, and text-and-icon progress steps', async () => {
+    renderStatus()
+
+    expect(await screen.findByText('MK-181126-001')).toBeInTheDocument()
+    expect(screen.getByAltText('Bayar dengan QRIS, MK-181126-001')).toHaveAttribute(
+      'src',
+      'https://api.sandbox.midtrans.com/v2/gopay/tx/qr-code',
+    )
+    expect(screen.getByText('Memverifikasi pembayaran...')).toBeInTheDocument()
+    const progress = screen.getByRole('region', { name: 'Progres pesanan' })
+    expect(within(progress).getByText('Menunggu pembayaran')).toBeInTheDocument()
+    expect(within(progress).getByText('Pesanan diterima')).toBeInTheDocument()
+    expect(within(progress).getByText('Sedang disiapkan')).toBeInTheDocument()
+    expect(within(progress).getByText('Siap diantar')).toBeInTheDocument()
+    expect(within(progress).getByText('Selesai')).toBeInTheDocument()
+    expect(checkCustomerPaymentStatus).toHaveBeenCalledWith(token)
+  })
+
+  it('creates the first QRIS attempt automatically and offers a retry after failure', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getCustomerOrder)
+      .mockResolvedValueOnce(
+        order({ latestAttemptStatus: null, qrCodeUrl: null }),
+      )
+      .mockResolvedValue(order({ latestAttemptStatus: 'gagal', qrCodeUrl: null }))
+
+    renderStatus()
+    await waitFor(() => {
+      expect(createQrisPayment).toHaveBeenCalledWith(token)
+    })
+    await user.click(
+      await screen.findByRole('button', { name: 'Buat QRIS baru' }),
+    )
+    expect(createQrisPayment).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows cashier instructions and updates status when the server confirms the switch', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getCustomerOrder)
+      .mockResolvedValueOnce(order({ latestAttemptStatus: 'gagal', qrCodeUrl: null }))
+      .mockResolvedValue(order({ paymentMethod: 'kasir', latestAttemptStatus: 'gagal' }))
+
+    renderStatus()
+    await user.click(
+      await screen.findByRole('button', { name: 'Pindah ke bayar di kasir' }),
+    )
+
+    expect(switchCustomerOrderToCashier).toHaveBeenCalledWith(token)
+    expect(
+      await screen.findByText(/Tunjukkan nomor pesanan ini di kasir/),
+    ).toBeInTheDocument()
+  })
+
+  it('re-polls server status without a manual page refresh', async () => {
+    vi.mocked(getCustomerOrder)
+      .mockResolvedValueOnce(order())
+      .mockResolvedValue(order({ paymentStatus: 'lunas', kitchenStatus: 'baru' }))
+
+    renderStatus()
+    expect(await screen.findByText('MK-181126-001')).toBeInTheDocument()
+
+    await waitFor(
+      () => {
+        expect(getCustomerOrder).toHaveBeenCalledTimes(2)
+        expect(screen.getByText('Lunas')).toBeInTheDocument()
+      },
+      { timeout: 8_000 },
+    )
+  }, 12_000)
+
+  it('restores an expired order snapshot into the cart with its customer session', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getCustomerOrder).mockResolvedValue(
+      order({
+        paymentStatus: 'kedaluwarsa',
+        latestAttemptStatus: 'kedaluwarsa',
+        qrCodeUrl: null,
+        expiresAt: new Date(Date.now() - 60_000).toISOString(),
+      }),
+    )
+
+    renderStatus()
+    await user.click(
+      await screen.findByRole('button', { name: 'Pesan ulang dari item ini' }),
+    )
+
+    expect(await screen.findByText('keranjang:dibuka')).toBeInTheDocument()
+    expect(loadCart()).toHaveLength(1)
+    expect(loadCart()[0].productId).toBe('product-1')
+    expect(getCustomerSession()).toEqual({
+      name: 'Rani',
+      tableId: 'table-1',
+      tableLabel: 'Meja 1',
+    })
+  })
+
+  it('uses the invalid-link page for unknown tokens', async () => {
+    vi.mocked(getCustomerOrder).mockRejectedValue(
+      new OrderRequestError('ORDER_NOT_FOUND', 'not found'),
+    )
+    renderStatus()
+
+    expect(
+      await screen.findByRole('heading', { name: 'Tautan tidak valid' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Kembali ke halaman awal' }),
+    ).toHaveAttribute('href', '/')
+  })
+})

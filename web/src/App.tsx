@@ -4,6 +4,7 @@ import { CustomerSessionGuard } from './components/CustomerSessionGuard'
 import { HomePage } from './pages/HomePage'
 import { MenuPage } from './pages/MenuPage'
 import { CartPage } from './pages/CartPage'
+import { StatusPage } from './pages/StatusPage'
 import { teks } from './teks/id'
 
 type PageContent = {
@@ -64,10 +65,7 @@ function App() {
           </CustomerSessionGuard>
         }
       />
-      <Route
-        path="/status/:token"
-        element={<PageSkeleton page={teks.pages.status} />}
-      />
+      <Route path="/status/:token" element={<StatusPage />} />
       <Route
         path="/status/:token/nota"
         element={<PageSkeleton page={teks.pages.receipt} />}
