@@ -3,16 +3,18 @@ import test from "node:test";
 
 let handler;
 const token = "00000000-0000-4000-8000-000000000001";
+const environment = {
+  SUPABASE_URL: "http://supabase.test",
+  SUPABASE_SERVICE_ROLE_KEY: "test-service-role",
+  MIDTRANS_SERVER_KEY: "SB-Mid-server-test",
+};
 globalThis.Deno = {
   serve(value) {
     handler = value;
   },
   env: {
     get(name) {
-      return {
-        SUPABASE_URL: "http://supabase.test",
-        SUPABASE_SERVICE_ROLE_KEY: "test-service-role",
-      }[name];
+      return environment[name];
     },
   },
 };
@@ -48,6 +50,7 @@ function order(overrides = {}) {
         name: "Kopi Tarakan",
         unit_price_rupiah: 23000,
         options_total_rupiah: 0,
+        unit_total_rupiah: 23000,
         quantity: 1,
         options: [],
         note: null,
@@ -101,12 +104,17 @@ test("returns only safe status fields and the server-provided QR image URL", asy
   assert.deepEqual(rpcBody, { p_token: token });
   assert.equal(body.order.order_number, "MK-181126-001");
   assert.equal(body.order.qr_code_url.includes("midtrans.com"), true);
+  assert.equal(body.sandbox_mode, true);
   assert.equal("internal_note" in body.order, false);
   assert.equal("token" in body.order, false);
 });
 
 test("includes receipt snapshots only after payment and strips extra fields", async () => {
   const receipt = {
+    cafe_name: "Makan Kuy",
+    logo_url: null,
+    address: null,
+    contact: null,
     customer_name: "Rani",
     table_label: "Meja 1",
     created_at: "2026-11-18T04:00:00Z",
@@ -147,6 +155,32 @@ test("includes receipt snapshots only after payment and strips extra fields", as
   assert.equal(body.order.receipt.payment_reference, "transaction");
   assert.equal("private_comment" in body.order.receipt, false);
   assert.equal(body.order.kitchen_status, "baru");
+  assert.equal(body.order.receipt.cafe_name, "Makan Kuy");
+});
+
+test("derives production mode on the server and rejects an unknown key format", async () => {
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ ok: true, order: order() }));
+  environment.MIDTRANS_SERVER_KEY = "Mid-server-test";
+
+  const productionResponse = await handler(
+    new Request("http://edge.test", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    }),
+  );
+  const productionBody = await productionResponse.json();
+  assert.equal(productionBody.sandbox_mode, false);
+
+  environment.MIDTRANS_SERVER_KEY = "invalid";
+  const invalidConfigResponse = await handler(
+    new Request("http://edge.test", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    }),
+  );
+  assert.equal(invalidConfigResponse.status, 500);
+  environment.MIDTRANS_SERVER_KEY = "SB-Mid-server-test";
 });
 
 test("maps an unknown token to the invalid-order response", async () => {

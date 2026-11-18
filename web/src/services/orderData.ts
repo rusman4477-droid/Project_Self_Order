@@ -34,6 +34,7 @@ export type OrderItemSnapshot = {
   name: string
   unitPriceRupiah: number
   optionsTotalRupiah: number
+  unitTotalRupiah: number
   quantity: number
   options: {
     group: string
@@ -45,6 +46,10 @@ export type OrderItemSnapshot = {
 }
 
 export type OrderReceiptData = {
+  cafeName: string
+  logoUrl: string | null
+  address: string | null
+  contact: string | null
   customerName: string
   tableLabel: string
   createdAt: string
@@ -59,6 +64,7 @@ export type OrderReceiptData = {
 }
 
 export type CustomerOrder = {
+  sandboxMode: boolean
   orderNumber: string
   paymentStatus: OrderPaymentStatus
   kitchenStatus: OrderKitchenStatus
@@ -81,6 +87,16 @@ export type CustomerOrder = {
   qrCodeUrl: string | null
   items: OrderItemSnapshot[]
   receipt: OrderReceiptData | null
+}
+
+export type StaffOrderReceipt = {
+  sandboxMode: boolean
+  orderNumber: string
+  paymentStatus: OrderPaymentStatus
+  kitchenStatus: OrderKitchenStatus
+  cancelReason: OrderCancellationReason
+  cancelNote: string | null
+  receipt: OrderReceiptData
 }
 
 export type CreateOrderInput = {
@@ -143,6 +159,14 @@ function nullableString(value: unknown): string | null {
   return string(value)
 }
 
+function optionalText(value: unknown): string | null {
+  if (value === null) return null
+  if (typeof value !== 'string') {
+    throw new Error('Data nota dari server tidak valid.')
+  }
+  return value.trim() ? value : null
+}
+
 function integer(value: unknown): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
     throw new Error('Data pesanan dari server tidak valid.')
@@ -186,6 +210,7 @@ function isQrCodeUrl(value: string): boolean {
 async function callOrderFunction(
   functionName: string,
   body: Record<string, unknown>,
+  accessToken?: string,
 ): Promise<unknown> {
   const projectUrl = import.meta.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '')
   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim()
@@ -199,7 +224,7 @@ async function callOrderFunction(
       method: 'POST',
       headers: {
         apikey: anonKey,
-        Authorization: `Bearer ${anonKey}`,
+        Authorization: `Bearer ${accessToken ?? anonKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),
@@ -243,6 +268,7 @@ function parseItem(value: unknown): OrderItemSnapshot {
     name: string(item.name),
     unitPriceRupiah: integer(item.unit_price_rupiah),
     optionsTotalRupiah: integer(item.options_total_rupiah),
+    unitTotalRupiah: integer(item.unit_total_rupiah),
     quantity: integer(item.quantity),
     options: item.options.map((value) => {
       const option = record(value)
@@ -264,6 +290,10 @@ function parseReceipt(value: unknown): OrderReceiptData {
   }
 
   return {
+    cafeName: string(receipt.cafe_name),
+    logoUrl: optionalText(receipt.logo_url),
+    address: optionalText(receipt.address),
+    contact: optionalText(receipt.contact),
     customerName: string(receipt.customer_name),
     tableLabel: string(receipt.table_label),
     createdAt: timestamp(receipt.created_at),
@@ -278,7 +308,7 @@ function parseReceipt(value: unknown): OrderReceiptData {
   }
 }
 
-function parseOrder(value: unknown): CustomerOrder {
+function parseOrder(value: unknown, sandboxMode: boolean): CustomerOrder {
   const order = record(value)
   if (!Array.isArray(order.items)) {
     throw new Error('Daftar item pesanan dari server tidak valid.')
@@ -309,6 +339,7 @@ function parseOrder(value: unknown): CustomerOrder {
   }
 
   return {
+    sandboxMode,
     orderNumber,
     paymentStatus: paymentStatus(order.payment_status),
     kitchenStatus,
@@ -362,10 +393,52 @@ export async function createOrder(input: CreateOrderInput): Promise<CreatedOrder
 }
 
 export async function getCustomerOrder(token: string): Promise<CustomerOrder> {
+  const result = record(await callOrderFunction('get-order', { token }))
+  if (typeof result.sandbox_mode !== 'boolean') {
+    throw new Error('Mode pembayaran dari server tidak valid.')
+  }
+  return parseOrder(result.order, result.sandbox_mode)
+}
+
+export async function getStaffOrderReceipt(
+  orderId: string,
+  accessToken: string,
+): Promise<StaffOrderReceipt> {
+  if (!UUID_V4_PATTERN.test(orderId) || !accessToken.trim()) {
+    throw new Error('Sesi staf atau pesanan tidak valid.')
+  }
   const result = record(
-    await callOrderFunction('get-order', { token }),
+    await callOrderFunction(
+      'get-order-for-staff',
+      { order_id: orderId },
+      accessToken,
+    ),
   )
-  return parseOrder(result.order)
+  if (typeof result.sandbox_mode !== 'boolean') {
+    throw new Error('Mode pembayaran dari server tidak valid.')
+  }
+  const order = record(result.order)
+  const orderNumber = string(order.order_number)
+  if (!/^[A-Z0-9-]+$/.test(orderNumber)) {
+    throw new Error('Nomor pesanan dari server tidak valid.')
+  }
+  const kitchenStatus =
+    order.kitchen_status === null
+      ? null
+      : enumValue(order.kitchen_status, kitchenStatuses)
+  const cancelReason =
+    order.cancel_reason === null
+      ? null
+      : enumValue(order.cancel_reason, cancellationReasons)
+  return {
+    sandboxMode: result.sandbox_mode,
+    orderNumber,
+    paymentStatus: paymentStatus(order.payment_status),
+    kitchenStatus,
+    cancelReason,
+    cancelNote: nullableString(order.cancel_note),
+    receipt: parseReceipt(order.receipt),
+  }
 }
 
 export async function createQrisPayment(

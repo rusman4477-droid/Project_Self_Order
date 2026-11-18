@@ -28,6 +28,34 @@ VALUES (
   12000
 );
 
+INSERT INTO auth.users (
+  id,
+  aud,
+  role,
+  email,
+  encrypted_password,
+  email_confirmed_at,
+  raw_app_meta_data,
+  raw_user_meta_data,
+  created_at,
+  updated_at
+)
+VALUES (
+  'f9100000-0000-4000-8000-000000000001',
+  'authenticated',
+  'authenticated',
+  'receipt-staff@tests.invalid',
+  '',
+  now(),
+  '{"provider":"email","providers":["email"]}'::jsonb,
+  '{}'::jsonb,
+  now(),
+  now()
+);
+
+INSERT INTO public.staff_profiles (user_id, role, is_active)
+VALUES ('f9100000-0000-4000-8000-000000000001', 'staf', true);
+
 SET LOCAL ROLE service_role;
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
 
@@ -45,6 +73,16 @@ BEGIN
      OR has_function_privilege(
        'authenticated',
        'public.switch_order_to_cashier(uuid)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'anon',
+       'public.get_order_receipt_for_staff(uuid)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'anon',
+       'public.build_order_receipt(uuid)',
        'EXECUTE'
      ) THEN
     RAISE EXCEPTION 'GAGAL: fungsi order pelanggan dapat dipanggil langsung tanpa service role';
@@ -124,8 +162,36 @@ BEGIN
   IF v_paid_order #>> '{order,payment_status}' <> 'lunas'
      OR v_paid_order #>> '{order,kitchen_status}' <> 'baru'
      OR v_paid_order #> '{order,receipt}' IS NULL
-     OR v_paid_order #>> '{order,receipt,total_rupiah}' <> '24000' THEN
+     OR v_paid_order #>> '{order,receipt,total_rupiah}' <> '24000'
+     OR v_paid_order #>> '{order,receipt,cafe_name}' <> 'Makan Kuy order status test'
+     OR v_paid_order #>> '{order,receipt,items,0,unit_total_rupiah}' <> '12000' THEN
     RAISE EXCEPTION 'GAGAL: data nota tidak tersedia hanya setelah pembayaran lunas';
+  END IF;
+
+  PERFORM set_config('test.receipt_order_id', v_order_id::text, true);
+END;
+$$;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+SELECT set_config(
+  'request.jwt.claim.sub',
+  'f9100000-0000-4000-8000-000000000001',
+  true
+);
+
+DO $$
+DECLARE
+  v_receipt jsonb;
+BEGIN
+  v_receipt := public.get_order_receipt_for_staff(
+    current_setting('test.receipt_order_id')::uuid
+  );
+  IF v_receipt #>> '{ok}' <> 'true'
+     OR v_receipt #>> '{order,order_number}' !~ '^MK-[0-9]{6}-[0-9]{3,}$'
+     OR v_receipt #>> '{order,receipt,cafe_name}' <> 'Makan Kuy order status test'
+     OR v_receipt #> '{order,token}' IS NOT NULL THEN
+    RAISE EXCEPTION 'GAGAL: endpoint nota staf tidak mengembalikan snapshot aman';
   END IF;
 END;
 $$;

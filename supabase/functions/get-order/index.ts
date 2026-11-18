@@ -1,3 +1,5 @@
+import { getMidtransMode } from "../_shared/midtrans-mode.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -69,6 +71,7 @@ function normalizeItems(value: unknown): Record<string, unknown>[] | null {
       typeof candidate.name !== "string" ||
       !Number.isSafeInteger(candidate.unit_price_rupiah) ||
       !Number.isSafeInteger(candidate.options_total_rupiah) ||
+      !Number.isSafeInteger(candidate.unit_total_rupiah) ||
       !Number.isSafeInteger(candidate.quantity) ||
       !Array.isArray(candidate.options) ||
       (candidate.note !== null && typeof candidate.note !== "string") ||
@@ -95,6 +98,7 @@ function normalizeItems(value: unknown): Record<string, unknown>[] | null {
       name: candidate.name,
       unit_price_rupiah: candidate.unit_price_rupiah,
       options_total_rupiah: candidate.options_total_rupiah,
+      unit_total_rupiah: candidate.unit_total_rupiah,
       quantity: candidate.quantity,
       options,
       note: candidate.note,
@@ -111,6 +115,10 @@ function normalizeReceipt(
   const items = normalizeItems(value.items);
   if (
     !items ||
+    typeof value.cafe_name !== "string" ||
+    (value.logo_url !== null && typeof value.logo_url !== "string") ||
+    (value.address !== null && typeof value.address !== "string") ||
+    (value.contact !== null && typeof value.contact !== "string") ||
     typeof value.customer_name !== "string" ||
     typeof value.table_label !== "string" ||
     typeof value.created_at !== "string" ||
@@ -126,6 +134,10 @@ function normalizeReceipt(
     return null;
   }
   return {
+    cafe_name: value.cafe_name,
+    logo_url: value.logo_url,
+    address: value.address,
+    contact: value.contact,
     customer_name: value.customer_name,
     table_label: value.table_label,
     created_at: value.created_at,
@@ -182,7 +194,7 @@ function normalizeOrder(value: unknown): Record<string, unknown> | null {
       : null;
   const receipt =
     value.paid_at === null ? null : normalizeReceipt(value.receipt);
-  if (value.paid_at !== null && !receipt) return null;
+  if (value.receipt !== null && !receipt) return null;
 
   return {
     order_number: value.order_number,
@@ -262,7 +274,8 @@ Deno.serve(async (request: Request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceRoleKey) {
+  const midtransMode = getMidtransMode(Deno.env.get("MIDTRANS_SERVER_KEY"));
+  if (!supabaseUrl || !serviceRoleKey || !midtransMode) {
     console.error("get-order is missing required server configuration");
     return errorResponse("INTERNAL_ERROR", 500);
   }
@@ -283,7 +296,7 @@ Deno.serve(async (request: Request) => {
 
     const order = normalizeOrder(result.order);
     if (!order) throw new Error("Database returned an incomplete order");
-    return response({ order }, 200);
+    return response({ order, sandbox_mode: midtransMode === "sandbox" }, 200);
   } catch (error) {
     console.error("get-order failed", {
       message: error instanceof Error ? error.message : "unknown error",
