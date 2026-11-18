@@ -1,0 +1,394 @@
+const UUID_V4_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+const paymentStatuses = [
+  'menunggu_pembayaran',
+  'lunas',
+  'gagal',
+  'kedaluwarsa',
+  'dibatalkan',
+  'perlu_dikembalikan',
+] as const
+const kitchenStatuses = [
+  'baru',
+  'sedang_disiapkan',
+  'siap',
+  'selesai',
+  'dibatalkan',
+] as const
+const cancellationReasons = [
+  'stok_habis',
+  'salah_pesanan',
+  'pembayaran_bermasalah',
+  'lainnya',
+] as const
+
+export type OrderPaymentStatus = (typeof paymentStatuses)[number]
+export type OrderKitchenStatus = (typeof kitchenStatuses)[number] | null
+export type OrderCancellationReason = (typeof cancellationReasons)[number] | null
+export type OrderPaymentMethod = 'qris' | 'kasir'
+export type OrderFulfillmentMode = 'antar' | 'counter'
+
+export type OrderItemSnapshot = {
+  productId: string | null
+  name: string
+  unitPriceRupiah: number
+  optionsTotalRupiah: number
+  quantity: number
+  options: {
+    group: string
+    choice: string
+    priceDeltaRupiah: number
+  }[]
+  note: string | null
+  subtotalRupiah: number
+}
+
+export type OrderReceiptData = {
+  customerName: string
+  tableLabel: string
+  createdAt: string
+  paidAt: string
+  subtotalRupiah: number
+  taxRupiah: number
+  serviceFeeRupiah: number
+  totalRupiah: number
+  paymentMethod: OrderPaymentMethod
+  paymentReference: string | null
+  items: OrderItemSnapshot[]
+}
+
+export type CustomerOrder = {
+  orderNumber: string
+  paymentStatus: OrderPaymentStatus
+  kitchenStatus: OrderKitchenStatus
+  paymentMethod: OrderPaymentMethod
+  fulfillmentMode: OrderFulfillmentMode
+  expiresAt: string
+  cancelReason: OrderCancellationReason
+  cancelNote: string | null
+  totalRupiah: number
+  subtotalRupiah: number
+  taxRupiah: number
+  serviceFeeRupiah: number
+  createdAt: string
+  paidAt: string | null
+  customerName: string
+  tableId: string
+  tableLabel: string
+  cashEnabled: boolean
+  latestAttemptStatus: OrderPaymentStatus | null
+  qrCodeUrl: string | null
+  items: OrderItemSnapshot[]
+  receipt: OrderReceiptData | null
+}
+
+export type CreateOrderInput = {
+  table_id: string
+  customer_name: string
+  items: {
+    product_id: string
+    quantity: number
+    option_ids: string[]
+    note: string | null
+  }[]
+  payment_method: OrderPaymentMethod
+  idempotency_key: string
+}
+
+export type CreatedOrder = {
+  order_number: string
+  token: string
+  total_rupiah: number
+  expires_at: string
+  payment_method: OrderPaymentMethod
+}
+
+export class OrderRequestError extends Error {
+  readonly code: string
+
+  constructor(code: string, message: string) {
+    super(message)
+    this.name = 'OrderRequestError'
+    this.code = code
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function record(value: unknown): Record<string, unknown> {
+  if (!isRecord(value)) throw new Error('Data pesanan dari server tidak valid.')
+  return value
+}
+
+function string(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new Error('Data pesanan dari server tidak lengkap.')
+  }
+  return value
+}
+
+function timestamp(value: unknown): string {
+  const result = string(value)
+  if (Number.isNaN(Date.parse(result))) {
+    throw new Error('Waktu pesanan dari server tidak valid.')
+  }
+  return result
+}
+
+function nullableString(value: unknown): string | null {
+  if (value === null) return null
+  return string(value)
+}
+
+function integer(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new Error('Data pesanan dari server tidak valid.')
+  }
+  return value
+}
+
+function enumValue<const T extends readonly string[]>(
+  value: unknown,
+  values: T,
+): T[number] {
+  if (typeof value !== 'string' || !values.includes(value)) {
+    throw new Error('Status pesanan dari server tidak valid.')
+  }
+  return value as T[number]
+}
+
+function paymentMethod(value: unknown): OrderPaymentMethod {
+  return enumValue(value, ['qris', 'kasir'])
+}
+
+function paymentStatus(value: unknown): OrderPaymentStatus {
+  return enumValue(value, paymentStatuses)
+}
+
+function isQrCodeUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return (
+      url.protocol === 'https:' &&
+      ['api.sandbox.midtrans.com', 'api.sandbox.veritrans.co.id'].includes(
+        url.hostname,
+      ) &&
+      url.pathname.endsWith('/qr-code')
+    )
+  } catch {
+    return false
+  }
+}
+
+async function callOrderFunction(
+  functionName: string,
+  body: Record<string, unknown>,
+): Promise<unknown> {
+  const projectUrl = import.meta.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '')
+  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim()
+  if (!projectUrl || !anonKey) {
+    throw new Error('Supabase belum dikonfigurasi untuk aplikasi web.')
+  }
+
+  const response = await fetch(
+    `${projectUrl}/functions/v1/${encodeURIComponent(functionName)}`,
+    {
+      method: 'POST',
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${anonKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    },
+  )
+
+  let result: unknown
+  try {
+    result = await response.json()
+  } catch {
+    throw new Error('Respons layanan pesanan tidak dapat dibaca.')
+  }
+
+  if (!response.ok) {
+    const payload = record(result)
+    const detail = isRecord(payload.error) ? payload.error : payload
+    const code =
+      typeof detail.code === 'string'
+        ? detail.code
+        : typeof payload.error === 'string'
+          ? payload.error
+          : 'REQUEST_FAILED'
+    const message =
+      typeof detail.message === 'string'
+        ? detail.message
+        : 'Permintaan pesanan gagal. Coba lagi.'
+    throw new OrderRequestError(code, message)
+  }
+
+  return result
+}
+
+function parseItem(value: unknown): OrderItemSnapshot {
+  const item = record(value)
+  if (!Array.isArray(item.options)) {
+    throw new Error('Rincian item pesanan dari server tidak valid.')
+  }
+
+  return {
+    productId: nullableString(item.product_id),
+    name: string(item.name),
+    unitPriceRupiah: integer(item.unit_price_rupiah),
+    optionsTotalRupiah: integer(item.options_total_rupiah),
+    quantity: integer(item.quantity),
+    options: item.options.map((value) => {
+      const option = record(value)
+      return {
+        group: string(option.group),
+        choice: string(option.choice),
+        priceDeltaRupiah: integer(option.price_delta_rupiah),
+      }
+    }),
+    note: nullableString(item.note),
+    subtotalRupiah: integer(item.subtotal_rupiah),
+  }
+}
+
+function parseReceipt(value: unknown): OrderReceiptData {
+  const receipt = record(value)
+  if (!Array.isArray(receipt.items)) {
+    throw new Error('Data nota dari server tidak valid.')
+  }
+
+  return {
+    customerName: string(receipt.customer_name),
+    tableLabel: string(receipt.table_label),
+    createdAt: timestamp(receipt.created_at),
+    paidAt: timestamp(receipt.paid_at),
+    subtotalRupiah: integer(receipt.subtotal_rupiah),
+    taxRupiah: integer(receipt.tax_rupiah),
+    serviceFeeRupiah: integer(receipt.service_fee_rupiah),
+    totalRupiah: integer(receipt.total_rupiah),
+    paymentMethod: paymentMethod(receipt.payment_method),
+    paymentReference: nullableString(receipt.payment_reference),
+    items: receipt.items.map(parseItem),
+  }
+}
+
+function parseOrder(value: unknown): CustomerOrder {
+  const order = record(value)
+  if (!Array.isArray(order.items)) {
+    throw new Error('Daftar item pesanan dari server tidak valid.')
+  }
+
+  const qrCodeUrl = nullableString(order.qr_code_url)
+  if (qrCodeUrl && !isQrCodeUrl(qrCodeUrl)) {
+    throw new Error('Alamat QR pembayaran dari server tidak valid.')
+  }
+
+  const kitchenStatus =
+    order.kitchen_status === null
+      ? null
+      : enumValue(order.kitchen_status, kitchenStatuses)
+  const cancelReason =
+    order.cancel_reason === null
+      ? null
+      : enumValue(order.cancel_reason, cancellationReasons)
+  const receipt =
+    order.receipt === null ? null : parseReceipt(order.receipt)
+  if (typeof order.cash_enabled !== 'boolean') {
+    throw new Error('Metode pembayaran dari server tidak valid.')
+  }
+
+  const orderNumber = string(order.order_number)
+  if (!/^[A-Z0-9-]+$/.test(orderNumber)) {
+    throw new Error('Nomor pesanan dari server tidak valid.')
+  }
+
+  return {
+    orderNumber,
+    paymentStatus: paymentStatus(order.payment_status),
+    kitchenStatus,
+    paymentMethod: paymentMethod(order.payment_method),
+    fulfillmentMode: enumValue(order.fulfillment_mode, ['antar', 'counter']),
+    expiresAt: timestamp(order.expires_at),
+    cancelReason,
+    cancelNote: nullableString(order.cancel_note),
+    totalRupiah: integer(order.total_rupiah),
+    subtotalRupiah: integer(order.subtotal_rupiah),
+    taxRupiah: integer(order.tax_rupiah),
+    serviceFeeRupiah: integer(order.service_fee_rupiah),
+    createdAt: timestamp(order.created_at),
+    paidAt:
+      order.paid_at === null ? null : timestamp(order.paid_at),
+    customerName: string(order.customer_name),
+    tableId: string(order.table_id),
+    tableLabel: string(order.table_label),
+    cashEnabled: order.cash_enabled,
+    latestAttemptStatus:
+      order.latest_attempt_status === null
+        ? null
+        : paymentStatus(order.latest_attempt_status),
+    qrCodeUrl,
+    items: order.items.map(parseItem),
+    receipt,
+  }
+}
+
+export async function createOrder(input: CreateOrderInput): Promise<CreatedOrder> {
+  if (!UUID_V4_PATTERN.test(input.idempotency_key)) {
+    throw new Error('Kunci pengiriman pesanan tidak valid.')
+  }
+  const result = record(await callOrderFunction('create-order', input))
+  const token = string(result.token)
+  const method = paymentMethod(result.payment_method)
+  if (
+    !UUID_V4_PATTERN.test(token) ||
+    !/^[A-Z0-9-]+$/.test(string(result.order_number))
+  ) {
+    throw new Error('Respons pembuatan pesanan dari server tidak valid.')
+  }
+
+  return {
+    order_number: string(result.order_number),
+    token,
+    total_rupiah: integer(result.total_rupiah),
+    expires_at: timestamp(result.expires_at),
+    payment_method: method,
+  }
+}
+
+export async function getCustomerOrder(token: string): Promise<CustomerOrder> {
+  const result = record(
+    await callOrderFunction('get-order', { token }),
+  )
+  return parseOrder(result.order)
+}
+
+export async function createQrisPayment(
+  token: string,
+): Promise<{ qrCodeUrl: string; expiresAt: string }> {
+  const result = record(
+    await callOrderFunction('create-qris-payment', { token }),
+  )
+  const qrCodeUrl = string(result.qr_code_url)
+  if (!isQrCodeUrl(qrCodeUrl)) {
+    throw new Error('Alamat QR pembayaran dari server tidak valid.')
+  }
+  return { qrCodeUrl, expiresAt: string(result.expires_at) }
+}
+
+export async function checkCustomerPaymentStatus(token: string): Promise<void> {
+  await callOrderFunction('check-payment-status', { token })
+}
+
+export async function switchCustomerOrderToCashier(token: string): Promise<void> {
+  await callOrderFunction('switch-to-cashier', { token })
+}
+
+export function isOrderToken(value: string): boolean {
+  return UUID_V4_PATTERN.test(value)
+}

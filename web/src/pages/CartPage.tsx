@@ -1,24 +1,38 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Minus, Plus, Trash2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { BottomSheet, Button, EmptyState, ErrorState, Skeleton } from '../components'
 import { useCartStore } from '../hooks/useCartStore'
 import { useMenuCatalog } from '../hooks/useMenuCatalog'
 import { getActiveTables, getPublicCartPreview } from '../services/customerData'
 import type { CartPreview } from '../services/customerData'
+import { createOrder } from '../services/orderData'
 import { teks } from '../teks/id'
+import { saveActiveOrderToken } from '../utils/activeOrder'
 import { getCustomerSession } from '../utils/customerSession'
 import { formatRupiah } from '../utils/format'
 import './CartPage.css'
 
 type PaymentMethod = 'qris' | 'cash'
 
+function makeIdempotencyKey(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
 export function CartPage() {
   const catalog = useMenuCatalog()
   const products = catalog.status === 'ready' ? catalog.products : []
   const cart = useCartStore(products, catalog.status === 'ready')
   const session = useMemo(() => getCustomerSession(), [])
+  const navigate = useNavigate()
   const [preview, setPreview] = useState<CartPreview | null>(null)
+  const [previewSignature, setPreviewSignature] = useState('')
   const [previewLoading, setPreviewLoading] = useState(false)
   const [previewError, setPreviewError] = useState(false)
   const [previewRetryCount, setPreviewRetryCount] = useState(0)
@@ -26,7 +40,17 @@ export function CartPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null)
   const [summaryOpen, setSummaryOpen] = useState(false)
   const [processing, setProcessing] = useState(false)
-  const [confirmation, setConfirmation] = useState<string | null>(null)
+  const [checkoutError, setCheckoutError] = useState<string | null>(null)
+  const idempotencyRef = useRef<{ signature: string; key: string } | null>(null)
+
+  const cartSignature = JSON.stringify(
+    cart.lines.map((line) => ({
+      product_id: line.productId,
+      option_ids: line.options.map((option) => option.choiceId).sort(),
+      quantity: line.quantity,
+      note: line.note,
+    })),
+  )
 
   useEffect(() => {
     document.title = `${teks.pages.cart.title} | Makan Kuy`
@@ -60,6 +84,7 @@ export function CartPage() {
       .then(([nextPreview, tables]) => {
         if (!active) return
         setPreview(nextPreview)
+        setPreviewSignature(cartSignature)
         setTableInvalid(!tables.some((table) => table.id === session.tableId))
       })
       .catch(() => {
@@ -72,15 +97,21 @@ export function CartPage() {
     return () => {
       active = false
     }
-  }, [catalog.status, cart.lines, previewRetryCount, session])
+  }, [catalog.status, cart.lines, cartSignature, previewRetryCount, session])
 
-  const liveSubtotal = cart.subtotalRupiah
+  const previewMatchesCart =
+    previewSignature === cartSignature && preview?.isValid === true
+  const liveSubtotal = previewMatchesCart
+    ? preview.subtotalRupiah
+    : cart.subtotalRupiah
   const taxRupiah =
-    preview?.isValid && catalog.status === 'ready' ? preview.taxRupiah : 0
+    previewMatchesCart && catalog.status === 'ready' ? preview.taxRupiah : 0
   const serviceFeeRupiah =
-    preview?.isValid && catalog.status === 'ready' ? preview.serviceFeeRupiah : 0
-  const liveTotal = liveSubtotal + taxRupiah + serviceFeeRupiah
-  const canPreview = preview?.isValid && !tableInvalid
+    previewMatchesCart && catalog.status === 'ready' ? preview.serviceFeeRupiah : 0
+  const liveTotal = previewMatchesCart
+    ? preview.totalRupiah
+    : liveSubtotal + taxRupiah + serviceFeeRupiah
+  const canPreview = previewMatchesCart && !tableInvalid
   const effectivePaymentMethod =
     paymentMethod ??
     (catalog.status === 'ready'
@@ -91,16 +122,51 @@ export function CartPage() {
           : null
       : null)
 
-  async function confirmWithoutSending() {
+  async function submitOrder() {
     if (processing || !canPreview || !effectivePaymentMethod) return
     setProcessing(true)
-    setConfirmation(null)
-    await new Promise((resolve) => window.setTimeout(resolve, 350))
-    setProcessing(false)
-    setSummaryOpen(false)
-    setConfirmation(
-      'Ringkasan sudah diperiksa. Pengiriman pesanan sungguhan tersambung pada tahap berikutnya.',
-    )
+    setCheckoutError(null)
+
+    if (!session) {
+      setCheckoutError(teks.session.missing)
+      setProcessing(false)
+      return
+    }
+
+    const request = {
+      table_id: session.tableId,
+      customer_name: session.name,
+      items: cart.lines.map((line) => ({
+        product_id: line.productId,
+        quantity: line.quantity,
+        option_ids: line.options.map((option) => option.choiceId),
+        note: line.note || null,
+      })),
+      payment_method: effectivePaymentMethod === 'cash' ? 'kasir' : 'qris',
+    } as const
+    const signature = JSON.stringify(request)
+    if (idempotencyRef.current?.signature !== signature) {
+      idempotencyRef.current = { signature, key: makeIdempotencyKey() }
+    }
+
+    try {
+      const created = await createOrder({
+        ...request,
+        idempotency_key: idempotencyRef.current.key,
+      })
+      saveActiveOrderToken(created.token)
+      if (!cart.reset()) {
+        throw new Error(teks.pages.cart.clearAfterOrderError)
+      }
+      setSummaryOpen(false)
+      navigate(`/status/${created.token}`)
+    } catch (error) {
+      setCheckoutError(
+        error instanceof Error ? error.message : teks.pages.cart.createOrderError,
+      )
+    } finally {
+      setProcessing(false)
+    }
   }
 
   if (catalog.status === 'loading') {
@@ -184,9 +250,9 @@ export function CartPage() {
         <h1>{teks.pages.cart.heading}</h1>
       </header>
 
-      {confirmation ? (
-        <p className="cart-confirmation" role="status">
-          {confirmation}
+      {checkoutError ? (
+        <p className="cart-preview-error" role="alert">
+          {checkoutError}
         </p>
       ) : null}
 
@@ -202,7 +268,7 @@ export function CartPage() {
           onRetry={() => setPreviewRetryCount((count) => count + 1)}
         />
       ) : null}
-      {preview && !preview.isValid ? (
+      {preview && previewSignature === cartSignature && !preview.isValid ? (
         <p className="cart-preview-error" role="alert">
           {preview.issueMessage}
         </p>
@@ -360,7 +426,10 @@ export function CartPage() {
           !effectivePaymentMethod ||
           (!catalog.cafe.qrisEnabled && !catalog.cafe.cashEnabled)
         }
-        onClick={() => setSummaryOpen(true)}
+        onClick={() => {
+          setCheckoutError(null)
+          setSummaryOpen(true)
+        }}
       >
         {processing ? teks.pages.cart.processing : mainButtonLabel}
       </Button>
@@ -373,6 +442,30 @@ export function CartPage() {
         <div className="cart-summary">
           <p>{session ? `${session.name} · ${session.tableLabel}` : ''}</p>
           <p>{teks.pages.cart.summaryItemCount(cart.itemCount)}</p>
+          <ul className="cart-summary__items">
+            {cart.lines.map((line) => (
+              <li key={line.key}>
+                <div>
+                  <span>
+                    {line.quantity} × {line.name}
+                  </span>
+                  {line.options.length > 0 ? (
+                    <small className="cart-summary__detail">
+                      {line.options
+                        .map((option) => `${option.groupName}: ${option.choiceName}`)
+                        .join(' · ')}
+                    </small>
+                  ) : null}
+                  {line.note ? (
+                    <small className="cart-summary__detail">
+                      Catatan: {line.note}
+                    </small>
+                  ) : null}
+                </div>
+                <strong>{formatRupiah(line.unitPriceRupiah * line.quantity)}</strong>
+              </li>
+            ))}
+          </ul>
           <p>
             {effectivePaymentMethod === 'qris'
               ? teks.pages.cart.qris
@@ -400,11 +493,16 @@ export function CartPage() {
               <dd>{formatRupiah(liveTotal)}</dd>
             </div>
           </dl>
+          {checkoutError ? (
+            <p className="cart-preview-error" role="alert">
+              {checkoutError}
+            </p>
+          ) : null}
           <Button
             type="button"
             loading={processing}
-            disabled={processing}
-            onClick={() => void confirmWithoutSending()}
+            disabled={processing || !canPreview || !effectivePaymentMethod}
+            onClick={() => void submitOrder()}
           >
             {processing ? teks.pages.cart.processing : teks.pages.cart.confirm}
           </Button>

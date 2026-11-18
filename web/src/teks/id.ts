@@ -143,6 +143,10 @@ export const teks = {
       previewLoading: 'Memeriksa keranjang...',
       previewError: 'Keranjang belum bisa diperiksa. Periksa koneksi, lalu coba lagi.',
       previewRetry: 'Coba pemeriksaan lagi',
+      createOrderError:
+        'Pesanan belum bisa dibuat. Keranjang tetap tersimpan, periksa koneksi lalu coba lagi.',
+      clearAfterOrderError:
+        'Pesanan sudah tercatat, tetapi keranjang belum bisa dikosongkan. Konfirmasi lagi untuk melanjutkan tanpa membuat pesanan baru.',
       noSelection: 'Pilih salah satu pilihan.',
       requiredError: (name: string) => `${name} wajib dipilih.`,
       minimumError: (name: string, count: number) =>
@@ -161,6 +165,74 @@ export const teks = {
     status: {
       title: 'Status Pesanan',
       heading: 'Status pesanan',
+      loading: 'Memuat status pesanan...',
+      loadErrorTitle: 'Status pesanan belum bisa dimuat',
+      loadErrorDescription:
+        'Periksa koneksi, lalu coba muat ulang status pesanan ini.',
+      orderNumber: 'Nomor pesanan',
+      paymentStatus: 'Status pembayaran',
+      kitchenProgress: 'Progres pesanan',
+      countdown: 'Batas pembayaran',
+      expired: 'Batas pembayaran sudah lewat.',
+      expiresIn: (time: string) => `Selesaikan pembayaran dalam ${time}.`,
+      paymentVerifying: 'Memverifikasi pembayaran...',
+      qrisTitle: 'Bayar dengan QRIS',
+      qrisInstructions:
+        'Pindai kode QR ini dengan aplikasi pembayaran yang mendukung QRIS.',
+      qrisLoadError:
+        'Kode QR belum bisa disiapkan. Pesanan tetap tersimpan, coba lagi.',
+      openQris: 'Buka kode QR di tab baru',
+      qrisImageError:
+        'Kode QR tidak dapat ditampilkan di halaman ini. Buka kode QR di tab baru atau periksa koneksi.',
+      cashierTitle: 'Bayar di kasir',
+      cashierInstructions:
+        'Tunjukkan nomor pesanan ini di kasir. Pesanan diteruskan ke dapur setelah pembayaran ditandai lunas.',
+      paymentPending: 'Menunggu pembayaran',
+      accepted: 'Pesanan diterima',
+      preparing: 'Sedang disiapkan',
+      readyDelivery: 'Siap diantar',
+      readyCounter: 'Siap diambil di counter',
+      completed: 'Selesai',
+      cancelled: 'Pesanan dibatalkan',
+      cancelledNext:
+        'Tunjukkan nomor pesanan ini kepada staf jika kamu perlu bantuan.',
+      cancellationReason: 'Alasan',
+      cancellationNote: 'Catatan dari staf',
+      expiredTitle: 'Pesanan kedaluwarsa',
+      expiredDescription:
+        'Waktu pembayaran habis. Isi pesanan lama bisa dimasukkan kembali ke keranjang.',
+      reorder: 'Pesan ulang dari item ini',
+      reorderError:
+        'Isi pesanan lama belum bisa dimasukkan ke keranjang. Coba lagi atau pilih menu dari katalog.',
+      reorderUnavailable:
+        'Sebagian menu atau pilihannya sudah tidak tersedia. Periksa keranjang sebelum mengirim ulang.',
+      paymentFailed: 'Percobaan pembayaran QRIS gagal.',
+      paymentFailedOrder:
+        'Status pembayaran gagal. Hubungi staf atau kembali ke katalog untuk membuat pesanan baru.',
+      retryQris: 'Buat QRIS baru',
+      switchCashier: 'Pindah ke bayar di kasir',
+      switchBlocked:
+        'Tunggu sampai percobaan QRIS selesai atau gagal sebelum pindah ke kasir.',
+      paymentMethod: 'Metode pembayaran',
+      total: 'Total pesanan',
+      home: 'Kembali ke katalog',
+      invalidToken:
+        'Tautan status tidak valid atau pesanan tidak ditemukan. Periksa alamatnya, lalu kembali ke halaman awal.',
+      networkRetry: 'Coba muat ulang',
+      statusLabels: {
+        menunggu_pembayaran: 'Menunggu pembayaran',
+        lunas: 'Lunas',
+        gagal: 'Gagal',
+        kedaluwarsa: 'Kedaluwarsa',
+        dibatalkan: 'Dibatalkan',
+        perlu_dikembalikan: 'Perlu ditangani kasir',
+      },
+      cancellationReasons: {
+        stok_habis: 'Stok habis',
+        salah_pesanan: 'Pesanan keliru',
+        pembayaran_bermasalah: 'Pembayaran bermasalah',
+        lainnya: 'Alasan lainnya',
+      },
     },
     receipt: {
       title: 'Nota',

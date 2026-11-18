@@ -108,13 +108,15 @@ export function useCartStore(products: MenuProduct[], menuLoaded: boolean) {
     [commit, lines],
   )
 
-  const reset = useCallback(() => {
+  const reset = useCallback((): boolean => {
     try {
       clearSavedCart()
       setStoredLines([])
       setError(null)
+      return true
     } catch (clearError) {
       setError(errorMessage(clearError))
+      return false
     }
   }, [])
 
