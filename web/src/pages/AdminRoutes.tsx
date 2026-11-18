@@ -1,0 +1,167 @@
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { ErrorState } from '../components/ErrorState'
+import { Spinner } from '../components/Spinner'
+import { AdminAuthProvider } from '../services/AdminAuthProvider'
+import { useAdminAuth } from '../services/useAdminAuth'
+import { teks } from '../teks/id'
+
+type AdminPageContent = {
+  title: string
+  heading: string
+}
+
+const AdminLoginPage = lazy(() =>
+  import('./AdminLoginPage').then((module) => ({
+    default: module.AdminLoginPage,
+  })),
+)
+
+function AdminPage({ page }: { page: AdminPageContent }) {
+  return (
+    <AdminPageTitle page={page}>
+      <main className="page-shell" aria-labelledby="admin-page-title">
+        <h1 id="admin-page-title">{page.heading}</h1>
+        <p>{teks.placeholder}</p>
+      </main>
+    </AdminPageTitle>
+  )
+}
+
+function AdminPageTitle({
+  page,
+  children,
+}: {
+  page: AdminPageContent
+  children: ReactNode
+}) {
+  useEffect(() => {
+    document.title = `${page.title} | Makan Kuy`
+  }, [page.title])
+
+  return children
+}
+
+function AdminAccessDenied() {
+  return (
+    <main className="page-shell" aria-labelledby="admin-access-title">
+      <h1 id="admin-access-title">{teks.admin.accessDeniedTitle}</h1>
+      <p>{teks.admin.accessDeniedDescription}</p>
+    </main>
+  )
+}
+
+function AdminOnlyPage({ page }: { page: AdminPageContent }) {
+  const { role } = useAdminAuth()
+
+  return role === 'admin' ? <AdminPage page={page} /> : <AdminAccessDenied />
+}
+
+function RequireAdminAuth() {
+  const location = useLocation()
+  const {
+    session,
+    role,
+    authLoading,
+    roleLoading,
+    authError,
+    roleError,
+    retryAuth,
+    retryRole,
+  } = useAdminAuth()
+
+  if (authLoading) return <Spinner label={teks.admin.checkingSession} />
+
+  if (authError) {
+    return (
+      <main className="page-shell">
+        <ErrorState
+          title={teks.admin.sessionErrorTitle}
+          description={authError}
+          onRetry={retryAuth}
+        />
+      </main>
+    )
+  }
+
+  if (!session) {
+    return (
+      <Navigate
+        to="/admin/masuk"
+        replace
+        state={{
+          returnTo: `${location.pathname}${location.search}${location.hash}`,
+        }}
+      />
+    )
+  }
+
+  if (roleLoading) return <Spinner label={teks.admin.checkingRole} />
+
+  if (roleError) {
+    return (
+      <main className="page-shell">
+        <ErrorState
+          title={teks.admin.roleErrorTitle}
+          description={roleError}
+          onRetry={retryRole}
+        />
+      </main>
+    )
+  }
+
+  if (!role) {
+    return (
+      <Navigate
+        to="/admin/masuk"
+        replace
+        state={{
+          returnTo: `${location.pathname}${location.search}${location.hash}`,
+          reason: 'profile',
+        }}
+      />
+    )
+  }
+
+  return <Outlet />
+}
+
+function AdminRouteTree() {
+  return (
+    <Routes>
+      <Route
+        path="masuk"
+        element={
+          <Suspense fallback={<Spinner label={teks.admin.loadingLogin} />}>
+            <AdminLoginPage />
+          </Suspense>
+        }
+      />
+      <Route element={<RequireAdminAuth />}>
+        <Route index element={<AdminPage page={teks.pages.adminOrders} />} />
+        <Route
+          path="pelayan"
+          element={<AdminPage page={teks.pages.adminWaiter} />}
+        />
+        <Route path="menu" element={<AdminPage page={teks.pages.adminMenu} />} />
+        <Route
+          path="feedback"
+          element={<AdminOnlyPage page={teks.pages.adminFeedback} />}
+        />
+        <Route
+          path="pengaturan"
+          element={<AdminOnlyPage page={teks.pages.adminSettings} />}
+        />
+        <Route path="*" element={<AdminPage page={teks.pages.invalid} />} />
+      </Route>
+    </Routes>
+  )
+}
+
+export function AdminRoutes() {
+  return (
+    <AdminAuthProvider>
+      <AdminRouteTree />
+    </AdminAuthProvider>
+  )
+}

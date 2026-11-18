@@ -1,12 +1,27 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Button } from '../components/Button'
+import { ErrorState } from '../components/ErrorState'
+import { Spinner } from '../components/Spinner'
+import { useAdminAuth } from '../services/useAdminAuth'
 import { teks } from '../teks/id'
-import { signInAdmin } from '../services/adminAuth'
+import { signInAdmin, signOutAdmin } from '../services/adminAuth'
 import { SupabaseConfigurationError } from '../services/supabaseClient'
 import './AdminLoginPage.css'
 
 export function AdminLoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const {
+    session,
+    role,
+    authLoading,
+    roleLoading,
+    authError,
+    roleError,
+    retryAuth,
+    retryRole,
+  } = useAdminAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -15,6 +30,27 @@ export function AdminLoginPage() {
   useEffect(() => {
     document.title = `${teks.pages.adminLogin.title} | Makan Kuy`
   }, [])
+
+  useEffect(() => {
+    if (!session || roleLoading || roleError || !role) return
+
+    const state = location.state
+    const requestedPath =
+      typeof state === 'object' &&
+      state !== null &&
+      'returnTo' in state &&
+      typeof state.returnTo === 'string'
+        ? state.returnTo
+        : '/admin'
+    const destination =
+      requestedPath === '/admin' ||
+      (requestedPath.startsWith('/admin/') &&
+        !requestedPath.startsWith('/admin/masuk'))
+        ? requestedPath
+        : '/admin'
+
+    navigate(destination, { replace: true })
+  }, [location.state, navigate, role, roleError, roleLoading, session])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -25,7 +61,6 @@ export function AdminLoginPage() {
 
     try {
       await signInAdmin(email, password)
-      navigate('/admin', { replace: true })
     } catch (error) {
       setErrorMessage(
         error instanceof SupabaseConfigurationError
@@ -37,6 +72,58 @@ export function AdminLoginPage() {
     } finally {
       setSubmitting(false)
     }
+  }
+
+  if (authLoading || (session && roleLoading)) {
+    return (
+      <main className="page-shell">
+        <Spinner label={teks.admin.checkingSession} />
+      </main>
+    )
+  }
+
+  if (authError) {
+    return (
+      <main className="page-shell">
+        <ErrorState
+          title={teks.admin.sessionErrorTitle}
+          description={authError}
+          onRetry={retryAuth}
+        />
+      </main>
+    )
+  }
+
+  if (session && roleError) {
+    return (
+      <main className="page-shell">
+        <ErrorState
+          title={teks.admin.roleErrorTitle}
+          description={roleError}
+          onRetry={retryRole}
+        />
+      </main>
+    )
+  }
+
+  if (session && !role) {
+    return (
+      <main className="page-shell" aria-labelledby="admin-login-title">
+        <h1 id="admin-login-title">{teks.admin.noProfileTitle}</h1>
+        <p>{teks.admin.noProfileDescription}</p>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            void signOutAdmin().catch(() => {
+              setErrorMessage(teks.admin.logoutError)
+            })
+          }}
+        >
+          {teks.admin.logoutAction}
+        </Button>
+        {errorMessage && <p role="alert">{errorMessage}</p>}
+      </main>
+    )
   }
 
   return (
