@@ -3,6 +3,7 @@ import { Link, Route, Routes, useParams } from 'react-router-dom'
 import { CustomerSessionGuard } from './components/CustomerSessionGuard'
 import { HomePage } from './pages/HomePage'
 import { MenuPage } from './pages/MenuPage'
+import { CartPage } from './pages/CartPage'
 import { teks } from './teks/id'
 
 type PageContent = {
@@ -59,7 +60,7 @@ function App() {
         path="/keranjang"
         element={
           <CustomerSessionGuard>
-            <PageSkeleton page={teks.pages.cart} />
+            <CartPage />
           </CustomerSessionGuard>
         }
       />

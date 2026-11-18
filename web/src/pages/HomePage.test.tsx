@@ -44,6 +44,10 @@ describe('customer landing page and route guard', () => {
       displayName: 'Makan Kuy',
       logoUrl: null,
       googleMapsUrl: null,
+      taxBasisPoints: 0,
+      serviceFeeBasisPoints: 0,
+      qrisEnabled: true,
+      cashEnabled: true,
     })
     vi.mocked(getPublicMenu).mockResolvedValue({
       categories: [],
