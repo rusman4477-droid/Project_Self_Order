@@ -1,0 +1,57 @@
+.admin-login {
+  display: grid;
+  min-height: 100svh;
+  box-sizing: border-box;
+  align-items: center;
+  justify-items: center;
+  padding: var(--space-4);
+  background: var(--color-catalog-bg);
+}
+
+.admin-login__panel {
+  width: min(100%, 28rem);
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: clamp(1.25rem, 5vw, 2rem);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-login__brand {
+  margin: 0 0 var(--space-4);
+  color: var(--color-orange-strong);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.admin-login__panel h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 6vw, 1.875rem);
+}
+
+.admin-login__description {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+}
+
+.admin-login__form {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.admin-login__error {
+  margin: 0;
+  border: 1px solid var(--color-red-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  color: var(--color-red);
+  background: var(--color-red-soft);
+  font-weight: 600;
+}
+
+.admin-login__form .ui-button {
+  width: 100%;
+  margin-top: var(--space-2);
+}

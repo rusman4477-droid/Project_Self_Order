@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Link, Route, Routes, useParams } from 'react-router-dom'
 import { CustomerSessionGuard } from './components/CustomerSessionGuard'
 import { HomePage } from './pages/HomePage'
@@ -7,6 +7,12 @@ import { CartPage } from './pages/CartPage'
 import { StatusPage } from './pages/StatusPage'
 import { ReceiptPage } from './pages/ReceiptPage'
 import { teks } from './teks/id'
+
+const AdminLoginPage = lazy(() =>
+  import('./pages/AdminLoginPage').then((module) => ({
+    default: module.AdminLoginPage,
+  })),
+)
 
 type PageContent = {
   title: string
@@ -70,7 +76,17 @@ function App() {
       <Route path="/status/:token/nota" element={<ReceiptPage />} />
       <Route
         path="/admin/masuk"
-        element={<PageSkeleton page={teks.pages.adminLogin} />}
+        element={
+          <Suspense
+            fallback={
+              <main className="page-shell">
+                <p>{teks.ui.loading}</p>
+              </main>
+            }
+          >
+            <AdminLoginPage />
+          </Suspense>
+        }
       />
       <Route path="/admin" element={<PageSkeleton page={teks.pages.adminOrders} />} />
       <Route

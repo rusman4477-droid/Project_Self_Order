@@ -303,6 +303,16 @@ export const teks = {
       description: 'Periksa kembali alamat yang dibuka, lalu kembali ke halaman awal.',
     },
   },
+  admin: {
+    loginDescription: 'Gunakan akun staf atau admin yang sudah terdaftar.',
+    emailLabel: 'Email',
+    passwordLabel: 'Kata sandi',
+    loginAction: 'Masuk',
+    loggingIn: 'Memeriksa akun...',
+    loginFailed: 'Email atau kata sandi tidak cocok. Periksa kembali lalu coba lagi.',
+    loginNetworkError: 'Koneksi ke layanan login gagal. Periksa koneksi lalu coba lagi.',
+    configurationError: 'Layanan login belum dikonfigurasi. Hubungi pengelola aplikasi.',
+  },
   session: {
     missing: 'Isi nama dan pilih meja dulu sebelum membuka halaman itu.',
     storageUnavailable:
