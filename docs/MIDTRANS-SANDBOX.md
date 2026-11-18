@@ -99,3 +99,29 @@ Jika dibatasi, respons `429` menyertakan `Retry-After`. Pembayaran Sandbox yang 
 - [GET Status API Requests](https://docs.midtrans.com/docs/get-status-api-requests)
 - [Core API Advanced Features: Custom Transaction Expiry](https://docs.midtrans.com/docs/coreapi-advanced-features)
 - [Testing Payment on Sandbox](https://docs.midtrans.com/docs/testing-payment-on-sandbox)
+
+## Verifikasi signature notifikasi
+
+Sejak 28 Oktober 2026 Midtrans menandatangani notifikasi dengan Signature Secret Key
+yang terpisah dari Server Key (Settings > Access Keys). Webhook memverifikasi dengan
+MIDTRANS_SIGNATURE_SECRET_KEY. Server Key hanya dipakai bila variabel itu tidak diatur.
+Saat deploy, atur ketiganya sebagai secret fungsi Supabase, bukan hanya di .env lokal.
+
+## Menguji webhook
+
+- Tombol "Test notification URL" memakai order ID buatan dan harus menampilkan "Tested".
+- Uji sebenarnya: buat pesanan QRIS, tutup halaman status, klik Paid di simulator, lalu
+  pastikan ngrok inspector mencatat POST /functions/v1/midtrans-webhook dengan respons 200
+  dan pesanan menjadi Lunas tanpa halaman status dibuka.
+
+## Diagnostik
+
+node supabase/scripts/diagnose-midtrans-notification.mjs <notif.json>
+Hanya mencetak tipe field dan hasil cocok atau tidak per key. Tidak pernah mencetak
+key atau signature. Simpan notif.json di luar repo dan hapus setelah dipakai.
+
+## Kode galat webhook
+
+401 INVALID_SIGNATURE: key tidak cocok atau payload cacat (lihat log server untuk alasannya)
+400: payload tidak valid, order ID lebih dari 64 karakter, atau pembayaran tidak diterima
+404 UNKNOWN_ORDER: order ID tidak ada di database
