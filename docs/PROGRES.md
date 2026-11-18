@@ -31,6 +31,9 @@
 
 ## Tahap 4: Dashboard dapur dan kasir
 
+- [x] Prompt 4.1: login Supabase Auth, guard dan hak akses per peran, shell navigasi responsif, tombol keluar, dan hitungan navigasi dari data order/panggilan.
+- [x] Tes UI guard untuk akses langsung, pengembalian ke rute tujuan, staf/admin, login form, hitungan berlabel, dan keluar.
+- [ ] Jalankan `supabase/tests/rls.sql` di database lokal dan uji login/logout serta halaman admin-only memakai akun uji lokal; belum dilakukan karena kredensial lokal tidak tersedia.
 - [ ] Pengelolaan status pesanan, pembayaran kasir, dan sinkronisasi.
 
 ## Tahap 5: Manajemen menu dan panggil pelayan

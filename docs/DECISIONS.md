@@ -72,3 +72,10 @@
 - **PDF nota:** memakai `@react-pdf/renderer` dan font Inter WOFF 400/600 dari paket lokal `@fontsource/inter`; WOFF didukung React PDF v4.9, WOFF2 tidak dipakai. PDF memakai A6 dengan paginasi otomatis karena panjang item dan catatan tidak dapat dipastikan sebelum layout; teks dibuat sebagai node `Text`, bukan gambar.
 - **Pemuatan PDF:** generator `@react-pdf/renderer` dimuat terpisah pada halaman nota setelah pembayaran terkonfirmasi, agar beban awal katalog dan checkout tidak ikut membawa mesin PDF yang besar.
 - **Antarmuka nota:** ENERGY 1 / RHYTHM 1 / MOTION 1. Satu kolom mengikuti urutan scan struk, ruang kosong memisahkan identitas, item, dan total; status tetap berupa teks. Penanda Sandbox memakai titik dua sesuai pilihan pemilik, bukan em dash.
+
+- **Sesi dashboard Prompt 4.1:** Supabase Auth memakai `sessionStorage`, bukan `localStorage`, agar sesi pulih saat refresh tanpa mengubah batas penyimpanan `localStorage` pelanggan. Token sesi hilang ketika tab ditutup.
+- **Lookup peran dashboard:** role dibaca melalui RPC `is_admin()` dan `is_staf()` yang memeriksa `staff_profiles`; akun staf tidak diberi izin SELECT langsung ke profil. Pembatasan feedback dan pengaturan tetap berasal dari RLS.
+- **Pendaftaran Auth:** `enable_signup = false` ditetapkan untuk Supabase lokal. Project hosted perlu menonaktifkan pendaftaran publik secara manual melalui dashboard Supabase; panduan ada di `ADMIN-AUTH-SETUP.md`.
+- **Hitungan navigasi dashboard:** tiga angka diambil sebagai count terhitung dari tabel order dan panggilan yang dapat dibaca role tersebut, dengan RLS tetap berlaku. Realtime memperbarui hitungan, polling 10 detik menjadi cadangan.
+- **Antarmuka dashboard Prompt 4.1:** ENERGY 1 / RHYTHM 1 / MOTION 1. Sidebar desktop dan tab bawah ponsel mengikuti perangkat kerja; angka badge selalu disertai label agar status tidak bergantung pada warna. Ikon tidak ditambahkan karena label navigasi sudah jelas.
+- **Akun uji Prompt 4.1:** tidak ada akun atau kata sandi dibuat/diubah selama implementasi. Uji login dengan akun nyata menunggu kredensial Supabase lokal yang dikelola pemilik.
