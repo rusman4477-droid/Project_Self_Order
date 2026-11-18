@@ -39,6 +39,9 @@
 - **Batas order aktif Prompt 3.1:** transaksi mengunci baris meja sebelum memeriksa jumlah order sehingga dua permintaan serentak tidak dapat melewati batas 3. Order menunggu pembayaran dihitung aktif; order lunas tetap aktif selama status dapurnya baru, disiapkan, atau siap.
 - **Pembayaran Prompt 3.1:** `mark_order_paid` menerima ID order tanpa menerima ID staf dari pemanggil. Staf aktif hanya dapat melunasi metode kasir; service role hanya metode QRIS. Fungsi mengembalikan `true` untuk order yang telah lunas, dan `false` untuk order kedaluwarsa/dibatalkan.
 - **Kedaluwarsa Prompt 3.1:** deadline disimpan sebagai `created_at + payment_timeout_minutes` saat order dibuat. `pg_cron` menjalankan sweep setiap menit; pelunasan dan pembuatan order juga memeriksa deadline. Fungsi `expire_order_if_overdue` disiapkan untuk dipanggil server sebelum membaca status berbasis token pada prompt status pesanan.
+- **Kebijakan QRIS Prompt 3.2 (disetujui pemilik, 18 November 2026):** status gagal/kedaluwarsa pada percobaan tidak menutup order, sehingga pelanggan dapat retry sampai tenggat order. Settlement/capture yang diverifikasi tetap melunasi QRIS walau order sudah kedaluwarsa lokal; ini menghindari menyembunyikan pembayaran yang benar-benar diterima. Pembayaran kasir yang terlambat tetap ditolak.
+- **Penyimpanan QRIS Prompt 3.2:** satu percobaan aktif menyimpan URL QR Midtrans Sandbox agar permintaan ulang menerima QR yang sama. Order menyimpan waktu check terakhir; GET Status dibatasi 10 detik per order melalui RPC yang mengunci order.
+- **Integrasi Midtrans Prompt 3.2:** Core API Sandbox memakai charge GoPay untuk menghasilkan QR yang dapat dibayar oleh aplikasi QRIS; notifikasi pemindaian QRIS mengidentifikasi `payment_type` sebagai `qris`. Browser menerima URL QR dan deadline order, bukan Server Key.
 - **Simulasi kasir Prompt 3.1:** sebelum dashboard Tahap 4, uji pelunasan dapat dijalankan di psql lokal sebagai `postgres`:
   ```sql
   BEGIN;

@@ -23,7 +23,9 @@
 ## Tahap 3: Checkout bayar-dulu
 
 - [x] Prompt 3.1: Edge Function `create-order`, validasi dan kalkulasi harga server, token/nomor/idempotensi, batas order per meja, pelunasan kasir/server atomik, dan kedaluwarsa terjadwal.
-- [ ] Prompt 3.2–3.3: Midtrans Sandbox dan webhook, status pesanan, serta nota PDF.
+- [x] Implementasi Prompt 3.2: Edge Function QRIS, webhook terverifikasi/idempoten, pengecekan status ber-rate-limit, percobaan pembayaran, dan panduan Sandbox.
+- [ ] Uji Sandbox end-to-end masih menunggu akun/kunci Sandbox dan simulasi QRIS.
+- [ ] Prompt 3.3: halaman status pembayaran dan nota PDF.
 
 ## Tahap 4: Dashboard dapur dan kasir
 
