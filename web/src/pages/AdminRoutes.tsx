@@ -44,6 +44,10 @@ function AdminPageTitle({
 }
 
 function AdminAccessDenied() {
+  useEffect(() => {
+    document.title = `${teks.admin.accessDeniedTitle} | Makan Kuy`
+  }, [])
+
   return (
     <main className="page-shell" aria-labelledby="admin-access-title">
       <h1 id="admin-access-title">{teks.admin.accessDeniedTitle}</h1>

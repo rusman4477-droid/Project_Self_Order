@@ -111,6 +111,9 @@ describe('admin authentication and navigation', () => {
     expect(screen.queryByRole('heading', { name: 'Rating dan masukan' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Feedback' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Pengaturan' })).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(document.title).toBe('Tidak punya akses | Makan Kuy')
+    })
   })
 
   it('allows staff to open the menu page and shows real count labels', async () => {
