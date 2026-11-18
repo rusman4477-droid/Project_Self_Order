@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
+import { useAdminNavigationCounts } from '../hooks/useAdminNavigationCounts'
 import { signOutAdmin } from '../services/adminAuth'
 import { useAdminAuth } from '../services/useAdminAuth'
 import { teks } from '../teks/id'
@@ -57,7 +58,15 @@ function SignOutButton({ className = '' }: { className?: string }) {
   )
 }
 
-function Navigation({ mobile = false }: { mobile?: boolean }) {
+function Navigation({
+  mobile = false,
+  counts,
+  loading,
+}: {
+  mobile?: boolean
+  counts: ReturnType<typeof useAdminNavigationCounts>['counts']
+  loading: boolean
+}) {
   const { role } = useAdminAuth()
 
   return (
@@ -76,7 +85,34 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
             to={item.to}
             end={item.end}
           >
-            {item.label}
+            <span>{item.label}</span>
+            {item.to === '/admin' && (
+              <span className="admin-nav-counts" aria-live="polite">
+                {counts ? (
+                  <>
+                    <span>
+                      {counts.pendingPayments} {teks.admin.pendingPaymentCount}
+                    </span>
+                    <span>
+                      {counts.newOrders} {teks.admin.newOrderCount}
+                    </span>
+                  </>
+                ) : (
+                  <span>{loading ? teks.admin.countsLoading : teks.admin.countsUnavailable}</span>
+                )}
+              </span>
+            )}
+            {item.to === '/admin/pelayan' && (
+              <span className="admin-nav-counts" aria-live="polite">
+                {counts ? (
+                  <span>
+                    {counts.activeWaiterCalls} {teks.admin.activeWaiterCount}
+                  </span>
+                ) : (
+                  <span>{loading ? teks.admin.countsLoading : teks.admin.countsUnavailable}</span>
+                )}
+              </span>
+            )}
           </NavLink>
         ))}
     </nav>
@@ -85,6 +121,8 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
 
 export function AdminLayout() {
   const { role } = useAdminAuth()
+  const { counts, loading, loadError, realtimeError, retry } =
+    useAdminNavigationCounts()
 
   return (
     <div className="admin-layout">
@@ -95,7 +133,7 @@ export function AdminLayout() {
         <p className="admin-layout__role">
           {role === 'admin' ? teks.admin.roleAdmin : teks.admin.roleStaff}
         </p>
-        <Navigation />
+        <Navigation counts={counts} loading={loading} />
         <SignOutButton className="admin-layout__sidebar-footer" />
       </aside>
 
@@ -110,11 +148,19 @@ export function AdminLayout() {
           <SignOutButton />
         </header>
         <div className="admin-layout__page">
+          {(loadError || realtimeError) && (
+            <div className="admin-layout__counts-error" role="alert">
+              <p>{loadError ?? teks.admin.realtimeFallback}</p>
+              <button type="button" onClick={retry}>
+                {teks.ui.retry}
+              </button>
+            </div>
+          )}
           <Outlet />
         </div>
       </div>
 
-      <Navigation mobile />
+      <Navigation mobile counts={counts} loading={loading} />
     </div>
   )
 }

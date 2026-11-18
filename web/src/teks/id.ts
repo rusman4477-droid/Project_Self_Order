@@ -335,6 +335,15 @@ export const teks = {
     navMenu: 'Menu',
     navFeedback: 'Feedback',
     navSettings: 'Pengaturan',
+    pendingPaymentCount: 'menunggu bayar',
+    newOrderCount: 'pesanan baru',
+    activeWaiterCount: 'panggilan aktif',
+    countsLoading: 'Memuat hitungan...',
+    countsUnavailable: 'Hitungan tidak tersedia',
+    countsLoadError:
+      'Hitungan navigasi gagal dimuat. Periksa koneksi, lalu coba lagi.',
+    realtimeFallback:
+      'Pembaruan langsung terputus. Hitungan tetap diperiksa berkala; coba muat ulang.',
   },
   session: {
     missing: 'Isi nama dan pilih meja dulu sebelum membuka halaman itu.',
