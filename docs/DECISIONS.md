@@ -33,3 +33,22 @@
 - **Kustomisasi produk Prompt 2.4:** grup opsi dan pilihan dimuat lewat RPC publik khusus produk, bukan pilihan global. Pilihan wajib, minimum, maksimum, dan biaya tambahan diuji di panel; catatan dibatasi 140 karakter pada UI dan preview server.
 - **Keranjang Prompt 2.4:** tampilan keranjang dan checkout tidak menghitung order sungguhan. Preview server menghitung subtotal, pajak/layanan, dan total dari snapshot menu saat ini, serta menolak produk habis, pilihan tidak valid, jumlah tidak valid, dan catatan terlalu panjang.
 - **Metode pembayaran Prompt 2.4:** metode QRIS dan kasir hanya ditampilkan dari pengaturan kafe yang dibaca lewat RPC publik. Konfirmasi tidak membuat order; pengiriman sungguhan tetap ditunda sampai Prompt 3.3.
+
+- **Idempotensi Prompt 3.1:** browser mengirim UUID v4 per konfirmasi. Server menyimpan hash SHA-256 dari input order yang dinormalisasi hanya setelah transaksi berhasil; pengulangan yang sama menerima kembali respons semula, sedangkan pemakaian kunci untuk input berbeda ditolak. Kunci yang berhasil tidak kedaluwarsa agar retry lama tidak membuat order kedua.
+- **Kontrak `create-order` Prompt 3.1:** `POST` menerima tepat satu `table_id`/`table_code`, nama, item (`product_id`, `quantity` 1–100, `option_ids`, `note` maksimal 140 karakter), `payment_method`, dan UUID v4 `idempotency_key`. Satuan harga/biaya/pajak/total tidak diterima dari browser. Respons `201` untuk order baru dan `200` untuk replay berisi hanya `order_number`, `token`, `total_rupiah`, `expires_at` UTC, dan `payment_method`. Kode error stabil: `INVALID_REQUEST`, `INVALID_NAME`, `EMPTY_CART`, `INVALID_QUANTITY`, `NOTE_TOO_LONG`, `TABLE_UNAVAILABLE`, `PRODUCT_UNAVAILABLE`, `INVALID_OPTIONS`, `PAYMENT_METHOD_DISABLED`, `IDEMPOTENCY_KEY_REUSED`, `ACTIVE_ORDER_LIMIT`, `INTERNAL_ERROR`.
+- **Batas order aktif Prompt 3.1:** transaksi mengunci baris meja sebelum memeriksa jumlah order sehingga dua permintaan serentak tidak dapat melewati batas 3. Order menunggu pembayaran dihitung aktif; order lunas tetap aktif selama status dapurnya baru, disiapkan, atau siap.
+- **Pembayaran Prompt 3.1:** `mark_order_paid` menerima ID order tanpa menerima ID staf dari pemanggil. Staf aktif hanya dapat melunasi metode kasir; service role hanya metode QRIS. Fungsi mengembalikan `true` untuk order yang telah lunas, dan `false` untuk order kedaluwarsa/dibatalkan.
+- **Kedaluwarsa Prompt 3.1:** deadline disimpan sebagai `created_at + payment_timeout_minutes` saat order dibuat. `pg_cron` menjalankan sweep setiap menit; pelunasan dan pembuatan order juga memeriksa deadline. Fungsi `expire_order_if_overdue` disiapkan untuk dipanggil server sebelum membaca status berbasis token pada prompt status pesanan.
+- **Simulasi kasir Prompt 3.1:** sebelum dashboard Tahap 4, uji pelunasan dapat dijalankan di psql lokal sebagai `postgres`:
+  ```sql
+  BEGIN;
+  SELECT set_config('request.jwt.claim.sub', '<uuid staf aktif>', true);
+  SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+  SET LOCAL ROLE authenticated;
+  SELECT public.mark_order_paid(orders.id)
+  FROM public.orders AS orders
+  WHERE orders.order_number = '<nomor pesanan>'
+    AND orders.payment_method = 'kasir';
+  ROLLBACK;
+  ```
+  Hasil `true` berarti lunas; `false` berarti sudah kedaluwarsa/dibatalkan. Ganti `ROLLBACK` dengan `COMMIT` hanya bila perubahan ingin disimpan.

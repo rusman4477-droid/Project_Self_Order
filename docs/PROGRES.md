@@ -22,7 +22,8 @@
 
 ## Tahap 3: Checkout bayar-dulu
 
-- [ ] Pembuatan pesanan, token akses, Midtrans Sandbox, status pesanan, dan nota PDF.
+- [x] Prompt 3.1: Edge Function `create-order`, validasi dan kalkulasi harga server, token/nomor/idempotensi, batas order per meja, pelunasan kasir/server atomik, dan kedaluwarsa terjadwal.
+- [ ] Prompt 3.2–3.3: Midtrans Sandbox dan webhook, status pesanan, serta nota PDF.
 
 ## Tahap 4: Dashboard dapur dan kasir
 
