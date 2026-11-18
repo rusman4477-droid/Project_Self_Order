@@ -5,6 +5,7 @@ import { HomePage } from './pages/HomePage'
 import { MenuPage } from './pages/MenuPage'
 import { CartPage } from './pages/CartPage'
 import { StatusPage } from './pages/StatusPage'
+import { ReceiptPage } from './pages/ReceiptPage'
 import { teks } from './teks/id'
 
 type PageContent = {
@@ -66,10 +67,7 @@ function App() {
         }
       />
       <Route path="/status/:token" element={<StatusPage />} />
-      <Route
-        path="/status/:token/nota"
-        element={<PageSkeleton page={teks.pages.receipt} />}
-      />
+      <Route path="/status/:token/nota" element={<ReceiptPage />} />
       <Route
         path="/admin/masuk"
         element={<PageSkeleton page={teks.pages.adminLogin} />}

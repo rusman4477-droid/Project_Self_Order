@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button, ErrorState, Skeleton, Spinner } from '../components'
+import { ReceiptDetails } from '../components/Receipt'
 import {
   checkCustomerPaymentStatus,
   createQrisPayment,
@@ -566,6 +567,29 @@ export function StatusPage() {
             ) : null}
           </div>
         </section>
+      ) : null}
+
+      {order.paidAt !== null && order.receipt ? (
+        <section className="status-receipt" aria-labelledby="status-receipt-title">
+          <h2 id="status-receipt-title">{teks.pages.receipt.heading}</h2>
+          <ReceiptDetails
+            orderNumber={order.orderNumber}
+            receipt={order.receipt}
+            sandboxMode={order.sandboxMode}
+            paymentStatus={order.paymentStatus}
+            kitchenStatus={order.kitchenStatus}
+          />
+          <Link
+            className="ui-button ui-button--secondary"
+            to={`/status/${token}/nota`}
+          >
+            {teks.pages.receipt.openReceipt}
+          </Link>
+        </section>
+      ) : order.paidAt !== null ? (
+        <p className="status-notice status-notice--warning" role="status">
+          {teks.pages.receipt.verifying}
+        </p>
       ) : null}
 
       {!isCancelled ? <StatusProgress order={order} /> : null}

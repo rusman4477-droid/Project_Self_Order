@@ -57,6 +57,7 @@ const product: MenuProduct = {
 
 function order(overrides: Partial<CustomerOrder> = {}): CustomerOrder {
   return {
+    sandboxMode: false,
     orderNumber: 'MK-181126-001',
     paymentStatus: 'menunggu_pembayaran',
     kitchenStatus: null,
@@ -83,6 +84,7 @@ function order(overrides: Partial<CustomerOrder> = {}): CustomerOrder {
         name: 'Kopi Tarakan',
         unitPriceRupiah: 23000,
         optionsTotalRupiah: 0,
+        unitTotalRupiah: 23000,
         quantity: 1,
         options: [],
         note: null,
@@ -202,6 +204,43 @@ describe('customer order status', () => {
       { timeout: 8_000 },
     )
   }, 12_000)
+
+  it('shows the receipt and a reusable note link once payment is complete', async () => {
+    vi.mocked(getCustomerOrder).mockResolvedValue(
+      order({
+        paymentStatus: 'lunas',
+        paidAt: '2026-11-18T04:03:00Z',
+        kitchenStatus: 'baru',
+        latestAttemptStatus: 'lunas',
+        qrCodeUrl: null,
+        receipt: {
+          cafeName: 'Makan Kuy',
+          logoUrl: null,
+          address: null,
+          contact: null,
+          customerName: 'Rani',
+          tableLabel: 'Meja 1',
+          createdAt: '2026-11-18T04:00:00Z',
+          paidAt: '2026-11-18T04:03:00Z',
+          subtotalRupiah: 23000,
+          taxRupiah: 0,
+          serviceFeeRupiah: 0,
+          totalRupiah: 23000,
+          paymentMethod: 'qris',
+          paymentReference: 'MIDTRANS1...',
+          items: order().items,
+        },
+      }),
+    )
+
+    renderStatus()
+
+    expect(await screen.findByText('Makan Kuy')).toBeInTheDocument()
+    expect(screen.getByText('LUNAS')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Buka nota dan unduh PDF' }),
+    ).toHaveAttribute('href', `/status/${token}/nota`)
+  })
 
   it('restores an expired order snapshot into the cart with its customer session', async () => {
     const user = userEvent.setup()

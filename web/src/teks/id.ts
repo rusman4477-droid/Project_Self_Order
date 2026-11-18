@@ -237,6 +237,41 @@ export const teks = {
     receipt: {
       title: 'Nota',
       heading: 'Nota pesanan',
+      description: 'Rincian pembayaran dari pesanan yang sudah lunas.',
+      loading: 'Memuat nota pesanan...',
+      loadErrorTitle: 'Nota belum bisa dimuat',
+      loadErrorDescription:
+        'Periksa koneksi, lalu coba muat ulang nota pesanan ini.',
+      invalidToken:
+        'Tautan nota tidak valid atau pesanan tidak ditemukan. Periksa alamatnya, lalu kembali ke status pesanan.',
+      retryLoad: 'Coba muat ulang',
+      verifying: 'Memverifikasi pembayaran...',
+      verifyingDescription:
+        'Pembayaran sedang diperiksa oleh server. Halaman ini memeriksa ulang secara berkala.',
+      unavailableTitle: 'Nota belum tersedia',
+      unavailableDescription:
+        'Nota akan tampil setelah pembayaran pesanan terverifikasi.',
+      orderNumber: 'Nomor pesanan',
+      paidAt: 'Waktu pembayaran',
+      customer: 'Nama panggilan',
+      table: 'Meja',
+      items: 'Rincian item',
+      note: 'Catatan',
+      unitPrice: 'Harga satuan',
+      itemSubtotal: 'Subtotal item',
+      paymentReference: 'Referensi pembayaran',
+      referencePending: 'Belum tersedia',
+      paid: 'LUNAS',
+      cancelled: 'DIBATALKAN',
+      refundNote:
+        'Pembayaran perlu dikembalikan. Pengembalian dana dicatat untuk ditangani manual oleh kafe.',
+      closing: 'Terima kasih, sampai jumpa kembali.',
+      sandboxMarker: 'MODE UJI COBA: bukan bukti pembayaran sah',
+      downloadPdf: 'Unduh Nota (PDF)',
+      preparingPdf: 'Menyiapkan PDF...',
+      pdfError: 'PDF gagal dibuat. Nota tetap tersedia, coba buat berkasnya lagi.',
+      retryPdf: 'Coba lagi',
+      openReceipt: 'Buka nota dan unduh PDF',
     },
     adminLogin: {
       title: 'Masuk',
