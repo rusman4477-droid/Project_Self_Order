@@ -29,3 +29,7 @@
 - **Foto katalog:** `image_path` absolut hanya diterima sebagai URL HTTP(S); path relatif diarahkan ke bucket publik Supabase Storage `menu-photos`, sesuai kebutuhan foto menu yang opsional. Pengunggahan foto dan kebijakan bucket tetap di tahap manajemen menu.
 - **Draft keranjang Prompt 2.3:** setiap baris memiliki kunci dari produk, pilihan, dan catatan; penyimpanan hanya memuat draft menu. Saat menu termuat kembali, item yang tidak aktif/habis dibuang dan harga/nama diperbarui dari data server. Total di katalog bersifat sementara dan tidak menggantikan perhitungan checkout server.
 - **Tautan ulasan katalog:** URL Maps hanya ditampilkan jika nilai pengaturan kafe valid dan memakai skema HTTP(S); tidak ada rating agregat atau angka ulasan.
+
+- **Kustomisasi produk Prompt 2.4:** grup opsi dan pilihan dimuat lewat RPC publik khusus produk, bukan pilihan global. Pilihan wajib, minimum, maksimum, dan biaya tambahan diuji di panel; catatan dibatasi 140 karakter pada UI dan preview server.
+- **Keranjang Prompt 2.4:** tampilan keranjang dan checkout tidak menghitung order sungguhan. Preview server menghitung subtotal, pajak/layanan, dan total dari snapshot menu saat ini, serta menolak produk habis, pilihan tidak valid, jumlah tidak valid, dan catatan terlalu panjang.
+- **Metode pembayaran Prompt 2.4:** metode QRIS dan kasir hanya ditampilkan dari pengaturan kafe yang dibaca lewat RPC publik. Konfirmasi tidak membuat order; pengiriman sungguhan tetap ditunda sampai Prompt 3.3.
