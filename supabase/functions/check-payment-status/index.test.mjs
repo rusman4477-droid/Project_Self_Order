@@ -145,3 +145,41 @@ test("does not apply a Midtrans status with a mismatched amount", async () => {
   assert.equal(body.error, "MIDTRANS_RESPONSE_INVALID");
   assert.equal(rpcCount, 2);
 });
+
+test("status pending (201) valid: tidak lagi dibalas 502 dan diteruskan ke database", async () => {
+  let applied = null;
+  globalThis.fetch = async (url, options) => {
+    if (url.endsWith("/claim_midtrans_status_check")) {
+      return new Response(JSON.stringify({ ok: true, should_check: true, provider_order_id: "MK-181126-001-1", amount_rupiah: 26450 }));
+    }
+    if (url === "https://api.sandbox.midtrans.com/v2/MK-181126-001-1/status") {
+      return new Response(JSON.stringify({ status_code: "201", order_id: "MK-181126-001-1", transaction_id: "t", transaction_status: "pending", gross_amount: "26450.00", currency: "IDR", payment_type: "gopay" }));
+    }
+    if (url.endsWith("/apply_midtrans_payment_status")) {
+      applied = JSON.parse(options.body);
+      return new Response(JSON.stringify({ ok: true, payment_status: "menunggu_pembayaran" }));
+    }
+    throw new Error(`unexpected request ${url}`);
+  };
+  const response = await handler(new Request("http://edge.test", { method: "POST", body: JSON.stringify({ token }) }));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).payment_status, "menunggu_pembayaran");
+  assert.equal(applied.p_provider_status, "pending");
+});
+
+test("kegagalan validasi mencatat nama field penyebab, bukan nilainya", async () => {
+  const logs = [];
+  const original = console.error; console.error = (...a) => logs.push(a);
+  globalThis.fetch = async (url) => {
+    if (url.endsWith("/claim_midtrans_status_check")) {
+      return new Response(JSON.stringify({ ok: true, should_check: true, provider_order_id: "MK-181126-001-1", amount_rupiah: 26450 }));
+    }
+    return new Response(JSON.stringify({ status_code: "200", order_id: "MK-181126-001-1", transaction_id: "t", transaction_status: "settlement", gross_amount: "99999.00", currency: "IDR", payment_type: "gopay" }));
+  };
+  const response = await handler(new Request("http://edge.test", { method: "POST", body: JSON.stringify({ token }) }));
+  console.error = original;
+  assert.equal(response.status, 502);
+  const logged = JSON.stringify(logs);
+  assert.match(logged, /"failed_fields":\["gross_amount"\]/);
+  assert.equal(logged.includes("99999"), false);
+});

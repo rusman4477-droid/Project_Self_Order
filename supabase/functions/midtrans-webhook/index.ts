@@ -1,10 +1,12 @@
 import {
+  checkMidtransSignature,
+  describeSignatureFailure,
   getMidtransFingerprint,
+  getSigningKeys,
   isSuccessfulMidtransTransaction,
   makeNotificationSummary,
   parseMidtransTransaction,
   parseRupiahAmount,
-  verifyMidtransSignature,
 } from "../_shared/midtrans.ts";
 
 function jsonResponse(body: unknown, status: number): Response {
@@ -34,16 +36,36 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: "INVALID_NOTIFICATION" }, 400);
   }
 
-  const serverKey = Deno.env.get("MIDTRANS_SERVER_KEY");
-  if (!serverKey) {
-    console.error("midtrans-webhook is missing the Midtrans Server Key");
+  const signingKeys = getSigningKeys((name) => Deno.env.get(name));
+  if (signingKeys.length === 0) {
+    console.error("midtrans-webhook has no Midtrans signing key configured");
     return jsonResponse({ error: "INTERNAL_ERROR" }, 500);
   }
-  if (
-    !transaction ||
-    !(await verifyMidtransSignature(transaction, serverKey))
-  ) {
+  const signatureCheck = transaction
+    ? await checkMidtransSignature(transaction, signingKeys)
+    : ({
+        valid: false,
+        reason: "MALFORMED_PAYLOAD",
+        malformedFields: ["body"],
+      } as const);
+  if (!transaction || !signatureCheck.valid) {
+    if (!signatureCheck.valid) {
+      console.warn(
+        "midtrans-webhook rejected a notification signature",
+        describeSignatureFailure(transaction, signatureCheck, signingKeys),
+      );
+    }
     return jsonResponse({ error: "INVALID_SIGNATURE" }, 401);
+  }
+
+  // Tombol "Test notification URL" di dashboard Midtrans mengirim order ID buatan
+  // yang tidak ada di database. Jika signature-nya sah, cukup balas 200 tanpa
+  // menyentuh database. Signature yang salah sudah ditolak 401 di atas.
+  if (
+    typeof transaction.order_id === "string" &&
+    transaction.order_id.startsWith("payment_notif_test_")
+  ) {
+    return jsonResponse({ ok: true, test: true }, 200);
   }
 
   const amount = parseRupiahAmount(transaction.gross_amount);

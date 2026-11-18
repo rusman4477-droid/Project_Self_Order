@@ -3,8 +3,8 @@ import {
   isSuccessfulMidtransTransaction,
   makeNotificationSummary,
   parseMidtransTransaction,
-  parseRupiahAmount,
   requestMidtrans,
+  validateMidtransStatusResponse,
 } from "../_shared/midtrans.ts";
 
 const corsHeaders = {
@@ -152,25 +152,25 @@ Deno.serve(async (request: Request) => {
     }
 
     const transaction = parseMidtransTransaction(await statusResponse.json());
-    const amount = transaction
-      ? parseRupiahAmount(transaction.gross_amount)
-      : null;
-    if (
-      !transaction ||
-      transaction.order_id !== claim.provider_order_id ||
-      amount !== claim.amount_rupiah ||
-      transaction.currency !== "IDR" ||
-      (transaction.payment_type !== "qris" &&
-        transaction.payment_type !== "gopay") ||
-      typeof transaction.transaction_id !== "string" ||
-      typeof transaction.transaction_status !== "string" ||
-      transaction.status_code !== "200"
-    ) {
-      console.error(
-        "Midtrans status response did not match the payment attempt",
-      );
+    const validation = validateMidtransStatusResponse(transaction, {
+      orderId: claim.provider_order_id,
+      amountRupiah: claim.amount_rupiah,
+    });
+    if (!transaction || !validation.ok) {
+      console.error("Midtrans status response did not match the payment attempt", {
+        failed_fields: validation.ok ? [] : validation.failedFields,
+        status_code:
+          typeof transaction?.status_code === "string"
+            ? transaction.status_code
+            : null,
+        transaction_status:
+          typeof transaction?.transaction_status === "string"
+            ? transaction.transaction_status
+            : null,
+      });
       return jsonResponse({ error: "MIDTRANS_RESPONSE_INVALID" }, 502);
     }
+    const amount = validation.amount;
     if (
       (transaction.transaction_status === "settlement" ||
         transaction.transaction_status === "capture") &&
