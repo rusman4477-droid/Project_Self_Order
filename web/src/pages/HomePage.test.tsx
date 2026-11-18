@@ -6,6 +6,7 @@ import App from '../App'
 import {
   getActiveTables,
   getPublicCafeInfo,
+  getPublicMenu,
   validateTableCode,
 } from '../services/customerData'
 import type { ActiveTable } from '../services/customerData'
@@ -14,6 +15,7 @@ import { getCustomerSession, saveCustomerSession } from '../utils/customerSessio
 vi.mock('../services/customerData', () => ({
   getActiveTables: vi.fn(),
   getPublicCafeInfo: vi.fn(),
+  getPublicMenu: vi.fn(),
   validateTableCode: vi.fn(),
 }))
 
@@ -41,6 +43,11 @@ describe('customer landing page and route guard', () => {
     vi.mocked(getPublicCafeInfo).mockResolvedValue({
       displayName: 'Makan Kuy',
       logoUrl: null,
+      googleMapsUrl: null,
+    })
+    vi.mocked(getPublicMenu).mockResolvedValue({
+      categories: [],
+      products: [],
     })
     vi.mocked(getActiveTables).mockResolvedValue(tables)
     vi.mocked(validateTableCode).mockResolvedValue(tables[0])
@@ -59,7 +66,7 @@ describe('customer landing page and route guard', () => {
     await user.selectOptions(screen.getByLabelText('Pilih meja'), 'table-2')
     await user.click(screen.getByRole('button', { name: 'Mulai pesan' }))
 
-    await screen.findByRole('heading', { name: 'Katalog menu' })
+    await screen.findByRole('heading', { name: 'Pilih menu' })
     expect(getCustomerSession()).toEqual({
       name: 'Rani',
       tableId: 'table-2',
@@ -80,7 +87,7 @@ describe('customer landing page and route guard', () => {
     await user.type(await screen.findByLabelText('Nama panggilan'), 'Rani')
     await user.click(screen.getByRole('button', { name: 'Mulai pesan' }))
 
-    await screen.findByRole('heading', { name: 'Katalog menu' })
+    await screen.findByRole('heading', { name: 'Pilih menu' })
     expect(validateTableCode).toHaveBeenCalledTimes(2)
     expect(getCustomerSession()?.tableId).toBe('table-5')
   })
@@ -98,7 +105,7 @@ describe('customer landing page and route guard', () => {
     await user.selectOptions(screen.getByLabelText('Pilih meja'), 'table-5')
     await user.click(screen.getByRole('button', { name: 'Mulai pesan' }))
 
-    await screen.findByRole('heading', { name: 'Katalog menu' })
+    await screen.findByRole('heading', { name: 'Pilih menu' })
     expect(getCustomerSession()?.tableId).toBe('table-5')
   })
 
@@ -148,7 +155,7 @@ describe('customer landing page and route guard', () => {
     expect(screen.getByRole('button', { name: 'Mulai pesan' })).toHaveFocus()
     await user.keyboard('{Enter}')
 
-    await screen.findByRole('heading', { name: 'Katalog menu' })
+    await screen.findByRole('heading', { name: 'Pilih menu' })
     expect(getCustomerSession()).toEqual({
       name: 'Ayu',
       tableId: 'table-5',
@@ -174,7 +181,7 @@ describe('customer landing page and route guard', () => {
     ).toBeInTheDocument()
     expect(getCustomerSession()).toBeNull()
     expect(
-      screen.queryByRole('heading', { name: 'Katalog menu' }),
+      screen.queryByRole('heading', { name: 'Pilih menu' }),
     ).not.toBeInTheDocument()
   })
 
@@ -204,7 +211,7 @@ describe('customer landing page and route guard', () => {
   })
 
   it.each([
-    { path: '/menu', pageHeading: 'Katalog menu' },
+    { path: '/menu', pageHeading: 'Pilih menu' },
     { path: '/keranjang', pageHeading: 'Keranjang dan checkout' },
   ])(
     'redirects $path visits without a saved session',

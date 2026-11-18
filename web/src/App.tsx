@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Link, Route, Routes, useParams } from 'react-router-dom'
 import { CustomerSessionGuard } from './components/CustomerSessionGuard'
 import { HomePage } from './pages/HomePage'
+import { MenuPage } from './pages/MenuPage'
 import { teks } from './teks/id'
 
 type PageContent = {
@@ -50,7 +51,7 @@ function App() {
         path="/menu"
         element={
           <CustomerSessionGuard>
-            <PageSkeleton page={teks.pages.menu} />
+            <MenuPage />
           </CustomerSessionGuard>
         }
       />
