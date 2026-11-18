@@ -55,6 +55,7 @@ export function AdminLoginPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitting) return
+    if (!event.currentTarget.reportValidity()) return
 
     setSubmitting(true)
     setErrorMessage(null)

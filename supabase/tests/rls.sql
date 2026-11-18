@@ -359,6 +359,15 @@ BEGIN
     RAISE EXCEPTION 'GAGAL: staf dapat membaca feedback privat';
   END IF;
 
+  SELECT count(*) INTO v_count FROM public.cafe_settings;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'GAGAL: staf dapat membaca pengaturan kafe';
+  END IF;
+
+  IF public.is_admin() OR NOT public.is_staf() THEN
+    RAISE EXCEPTION 'GAGAL: peran staf tidak dibaca dari profil yang benar';
+  END IF;
+
   UPDATE public.cafe_settings
   SET display_name = 'Perubahan oleh staf'
   WHERE singleton;
@@ -438,6 +447,10 @@ BEGIN
   SELECT count(*) INTO v_count FROM public.feedback;
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'GAGAL: admin tidak dapat membaca feedback';
+  END IF;
+
+  IF NOT public.is_admin() OR public.is_staf() THEN
+    RAISE EXCEPTION 'GAGAL: peran admin tidak dibaca dari profil yang benar';
   END IF;
 
   UPDATE public.cafe_settings
