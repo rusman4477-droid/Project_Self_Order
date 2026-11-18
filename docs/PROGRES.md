@@ -17,7 +17,8 @@
 
 - [x] Prompt 2.1: tema visual, komponen dasar, util Rupiah/WITA, kontras, dan tes interaksi dasar.
 - [x] Prompt 2.2: sesi nama dan meja, validasi kode QR melalui RPC, pemilih meja aktif, persistensi lokal, dan guard katalog/keranjang.
-- [ ] Katalog menu, pencarian/filter, dan keranjang.
+- [x] Prompt 2.3: katalog menu, pencarian/filter, Teratas/Rekomendasi, keranjang draft persisten, dan header sesi.
+- [ ] Panel opsi untuk menu beropsi serta halaman keranjang masih menunggu Prompt 2.4; tombol `Pilih` dinonaktifkan sementara.
 
 ## Tahap 3: Checkout bayar-dulu
 
