@@ -206,6 +206,29 @@ export function decrementCart(
   })
 }
 
+export function incrementCartLine(
+  lines: CartLineItem[],
+  lineKey: string,
+): CartLineItem[] {
+  return lines.map((line) =>
+    line.key === lineKey ? { ...line, quantity: line.quantity + 1 } : line,
+  )
+}
+
+export function decrementCartLine(
+  lines: CartLineItem[],
+  lineKey: string,
+): CartLineItem[] {
+  return lines.flatMap((line) => {
+    if (line.key !== lineKey) return [line]
+    return line.quantity > 1 ? [{ ...line, quantity: line.quantity - 1 }] : []
+  })
+}
+
+export function removeCartLine(lines: CartLineItem[], lineKey: string): CartLineItem[] {
+  return lines.filter((line) => line.key !== lineKey)
+}
+
 export function getProductQuantity(lines: CartLineItem[], productId: string): number {
   return lines.reduce(
     (total, line) => total + (line.productId === productId ? line.quantity : 0),

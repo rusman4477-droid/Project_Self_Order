@@ -20,8 +20,12 @@ import {
 } from '../components'
 import { useCartStore } from '../hooks/useCartStore'
 import { useMenuCatalog } from '../hooks/useMenuCatalog'
-import type { ActiveTable, MenuProduct } from '../services/customerData'
-import { getActiveTables } from '../services/customerData'
+import type {
+  ActiveTable,
+  MenuProduct,
+  ProductOptionGroup,
+} from '../services/customerData'
+import { getActiveTables, getPublicProductOptions } from '../services/customerData'
 import { teks } from '../teks/id'
 import {
   CUSTOMER_NAME_MAX_LENGTH,
@@ -33,6 +37,7 @@ import {
 import type { CustomerSession } from '../utils/customerSession'
 import { formatRupiah } from '../utils/format'
 import { getActiveOrderToken } from '../utils/activeOrder'
+import type { CartOptionSelection } from '../utils/cartStore'
 import './MenuPage.css'
 
 function getMenuImageUrl(imagePath: string | null): string | null {
@@ -89,6 +94,7 @@ function ProductAction({
   quantity,
   onAdd,
   onRemove,
+  onChoose,
   compact,
   cartReady,
 }: {
@@ -96,11 +102,10 @@ function ProductAction({
   quantity: number
   onAdd: () => void
   onRemove: () => void
+  onChoose: () => void
   compact: boolean
   cartReady: boolean
 }) {
-  const optionsHintId = useId()
-
   if (!product.isAvailable) {
     return (
       <button className="menu-action menu-action--sold-out" type="button" disabled>
@@ -112,19 +117,14 @@ function ProductAction({
 
   if (product.hasOptionGroups) {
     return (
-      <div className="menu-option-action">
-        <button
-          className="menu-action menu-action--choose"
-          type="button"
-          disabled
-          aria-describedby={optionsHintId}
-        >
-          {teks.pages.menu.chooseOptions}
-        </button>
-        <span className="menu-option-action__hint" id={optionsHintId}>
-          {teks.pages.menu.optionsUnavailable}
-        </span>
-      </div>
+      <button
+        className="menu-action menu-action--choose"
+        type="button"
+        onClick={onChoose}
+        disabled={!cartReady}
+      >
+        {teks.pages.menu.chooseOptions}
+      </button>
     )
   }
 
@@ -179,6 +179,7 @@ function ProductCard({
   variant,
   onAdd,
   onRemove,
+  onChoose,
   cartReady,
 }: {
   product: MenuProduct
@@ -186,6 +187,7 @@ function ProductCard({
   variant: 'top' | 'list'
   onAdd: () => void
   onRemove: () => void
+  onChoose: () => void
   cartReady: boolean
 }) {
   const imageUrl = getMenuImageUrl(product.imagePath)
@@ -234,12 +236,210 @@ function ProductCard({
             quantity={quantity}
             onAdd={onAdd}
             onRemove={onRemove}
+            onChoose={onChoose}
             compact={variant === 'top'}
             cartReady={cartReady}
           />
         </div>
       </div>
     </article>
+  )
+}
+
+function ProductOptionsSheet({
+  open,
+  product,
+  onClose,
+  onAdded,
+}: {
+  open: boolean
+  product: MenuProduct
+  onClose: () => void
+  onAdded: (product: MenuProduct, options: CartOptionSelection[], note: string) => void
+}) {
+  const [groups, setGroups] = useState<ProductOptionGroup[]>([])
+  const [selectedIds, setSelectedIds] = useState<Record<string, string[]>>({})
+  const [note, setNote] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [loadError, setLoadError] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+  const [retryCount, setRetryCount] = useState(0)
+
+  useEffect(() => {
+    if (!open) return
+    let active = true
+    void Promise.resolve()
+      .then(() => {
+        if (active) {
+          setLoading(true)
+          setLoadError(false)
+        }
+        return getPublicProductOptions(product.id)
+      })
+      .then((nextGroups) => {
+        if (active) setGroups(nextGroups)
+      })
+      .catch(() => {
+        if (active) setLoadError(true)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [open, product.id, retryCount])
+
+  const selectedOptions: CartOptionSelection[] = []
+  for (const group of groups) {
+    for (const choiceId of selectedIds[group.id] ?? []) {
+      const choice = group.choices.find((item) => item.id === choiceId)
+      if (choice) {
+        selectedOptions.push({
+          groupId: group.id,
+          choiceId: choice.id,
+          groupName: group.name,
+          choiceName: choice.name,
+          priceDeltaRupiah: choice.priceDeltaRupiah,
+        })
+      }
+    }
+  }
+  const liveTotal =
+    product.priceRupiah +
+    selectedOptions.reduce((total, option) => total + option.priceDeltaRupiah, 0)
+
+  function toggleChoice(group: ProductOptionGroup, choiceId: string) {
+    setSubmitted(false)
+    setSelectedIds((current) => {
+      const existing = current[group.id] ?? []
+      if (group.maxSelections === 1) {
+        return { ...current, [group.id]: [choiceId] }
+      }
+      if (existing.includes(choiceId)) {
+        return {
+          ...current,
+          [group.id]: existing.filter((item) => item !== choiceId),
+        }
+      }
+      if (existing.length >= group.maxSelections) return current
+      return { ...current, [group.id]: [...existing, choiceId] }
+    })
+  }
+
+  function groupError(group: ProductOptionGroup): string | undefined {
+    if (!submitted) return undefined
+    const count = (selectedIds[group.id] ?? []).length
+    if (group.isRequired && count === 0) {
+      return teks.pages.cart.requiredError(group.name)
+    }
+    if (count < group.minSelections) {
+      return teks.pages.cart.minimumError(group.name, group.minSelections)
+    }
+    if (count > group.maxSelections) {
+      return teks.pages.cart.maximumError(group.name, group.maxSelections)
+    }
+    return undefined
+  }
+
+  function handleSubmit() {
+    setSubmitted(true)
+    if (note.length > 140) return
+    if (
+      groups.some((group) => {
+        const count = (selectedIds[group.id] ?? []).length
+        return (
+          (group.isRequired && count === 0) ||
+          count < group.minSelections ||
+          count > group.maxSelections
+        )
+      })
+    ) {
+      return
+    }
+    onAdded(product, selectedOptions, note)
+  }
+
+  return (
+    <BottomSheet open={open} title={product.name} onClose={onClose}>
+      {loading ? (
+        <p role="status">{teks.pages.menu.optionsLoading}</p>
+      ) : loadError ? (
+        <ErrorState
+          title={teks.pages.menu.optionsLoadErrorTitle}
+          description={teks.pages.menu.optionsLoadErrorDescription}
+          onRetry={() => setRetryCount((count) => count + 1)}
+        />
+      ) : (
+        <div className="product-options">
+          {groups.length === 0 ? (
+            <p>{teks.pages.menu.optionsUnavailable}</p>
+          ) : (
+            groups.map((group) => {
+              const error = groupError(group)
+              return (
+                <fieldset className="product-options__group" key={group.id}>
+                  <legend>
+                    {group.name}
+                    {group.isRequired ? (
+                      <span aria-label="wajib"> Wajib</span>
+                    ) : (
+                      <span> Opsional</span>
+                    )}
+                  </legend>
+                  {group.choices.map((choice) => {
+                    const selected = (selectedIds[group.id] ?? []).includes(choice.id)
+                    return (
+                      <label className="product-options__choice" key={choice.id}>
+                        <input
+                          type={group.maxSelections === 1 ? 'radio' : 'checkbox'}
+                          name={group.id}
+                          checked={selected}
+                          onChange={() => toggleChoice(group, choice.id)}
+                        />
+                        <span>{choice.name}</span>
+                        {choice.priceDeltaRupiah > 0 ? (
+                          <strong>+{formatRupiah(choice.priceDeltaRupiah)}</strong>
+                        ) : null}
+                      </label>
+                    )
+                  })}
+                  {group.maxSelections > 1 ? (
+                    <p className="product-options__limit">
+                      Pilih maksimal {group.maxSelections}.
+                    </p>
+                  ) : null}
+                  {error ? (
+                    <p className="ui-field__error" role="alert">
+                      {error}
+                    </p>
+                  ) : null}
+                </fieldset>
+              )
+            })
+          )}
+          <Field
+            label={teks.pages.cart.noteLabel}
+            name="itemNote"
+            value={note}
+            maxLength={140}
+            placeholder={teks.pages.cart.notePlaceholder}
+            error={
+              submitted && note.length > 140 ? teks.pages.cart.noteTooLong : undefined
+            }
+            helpText={teks.pages.cart.noteCount(note.length)}
+            onChange={(event) => setNote(event.currentTarget.value)}
+          />
+          <Button
+            type="button"
+            onClick={handleSubmit}
+            disabled={loading || loadError || note.length > 140}
+          >
+            {teks.pages.cart.addToCart} ({formatRupiah(liveTotal)})
+          </Button>
+        </div>
+      )}
+    </BottomSheet>
   )
 }
 
@@ -250,6 +450,7 @@ function MenuSection({
   quantityForProduct,
   onAdd,
   onRemove,
+  onChoose,
   cartReady,
 }: {
   title: string
@@ -258,6 +459,7 @@ function MenuSection({
   quantityForProduct: (productId: string) => number
   onAdd: (product: MenuProduct) => void
   onRemove: (productId: string) => void
+  onChoose: (product: MenuProduct) => void
   cartReady: boolean
 }) {
   const headingId = useId()
@@ -282,6 +484,7 @@ function MenuSection({
             variant={layout === 'horizontal' ? 'top' : 'list'}
             onAdd={() => onAdd(product)}
             onRemove={() => onRemove(product.id)}
+            onChoose={() => onChoose(product)}
             cartReady={cartReady}
           />
         ))}
@@ -468,6 +671,7 @@ export function MenuPage() {
   const [searchValue, setSearchValue] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [selectedCategoryId, setSelectedCategoryId] = useState('')
+  const [selectedProduct, setSelectedProduct] = useState<MenuProduct | null>(null)
 
   useEffect(() => {
     const timeout = window.setTimeout(
@@ -649,6 +853,7 @@ export function MenuPage() {
                 quantityForProduct={cart.quantityForProduct}
                 onAdd={cart.add}
                 onRemove={cart.removeOne}
+                onChoose={(product) => setSelectedProduct(product)}
                 cartReady={cart.initialized && !cart.error}
               />
             ) : (
@@ -671,6 +876,7 @@ export function MenuPage() {
                 quantityForProduct={cart.quantityForProduct}
                 onAdd={cart.add}
                 onRemove={cart.removeOne}
+                onChoose={(product) => setSelectedProduct(product)}
                 cartReady={cart.initialized && !cart.error}
               />
               <MenuSection
@@ -680,6 +886,7 @@ export function MenuPage() {
                 quantityForProduct={cart.quantityForProduct}
                 onAdd={cart.add}
                 onRemove={cart.removeOne}
+                onChoose={(product) => setSelectedProduct(product)}
                 cartReady={cart.initialized && !cart.error}
               />
               <MenuSection
@@ -689,6 +896,7 @@ export function MenuPage() {
                 quantityForProduct={cart.quantityForProduct}
                 onAdd={cart.add}
                 onRemove={cart.removeOne}
+                onChoose={(product) => setSelectedProduct(product)}
                 cartReady={cart.initialized && !cart.error}
               />
             </div>
@@ -724,6 +932,17 @@ export function MenuPage() {
               session={session}
               onClose={() => setSessionEditorOpen(false)}
               onSaved={saveSession}
+            />
+          ) : null}
+          {selectedProduct ? (
+            <ProductOptionsSheet
+              open
+              product={selectedProduct}
+              onClose={() => setSelectedProduct(null)}
+              onAdded={(product, options, note) => {
+                cart.addConfigured(product, options, note)
+                setSelectedProduct(null)
+              }}
             />
           ) : null}
         </>

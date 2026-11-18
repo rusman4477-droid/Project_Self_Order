@@ -7,6 +7,7 @@ import {
   getActiveTables,
   getPublicCafeInfo,
   getPublicMenu,
+  getPublicProductOptions,
 } from '../services/customerData'
 import type {
   ActiveTable,
@@ -20,6 +21,7 @@ vi.mock('../services/customerData', () => ({
   getActiveTables: vi.fn(),
   getPublicCafeInfo: vi.fn(),
   getPublicMenu: vi.fn(),
+  getPublicProductOptions: vi.fn(),
   validateTableCode: vi.fn(),
 }))
 
@@ -27,6 +29,10 @@ const cafe: CafeInfo = {
   displayName: 'Makan Kuy',
   logoUrl: null,
   googleMapsUrl: 'https://maps.google.com/?q=Makan+Kuy',
+  taxBasisPoints: 0,
+  serviceFeeBasisPoints: 0,
+  qrisEnabled: true,
+  cashEnabled: true,
 }
 
 const tables: ActiveTable[] = [
@@ -132,6 +138,20 @@ describe('menu catalog', () => {
     vi.mocked(getPublicCafeInfo).mockResolvedValue(cafe)
     vi.mocked(getPublicMenu).mockResolvedValue({ categories, products })
     vi.mocked(getActiveTables).mockResolvedValue(tables)
+    vi.mocked(getPublicProductOptions).mockResolvedValue([
+      {
+        id: 'size',
+        name: 'Ukuran',
+        isRequired: true,
+        minSelections: 1,
+        maxSelections: 1,
+        sortOrder: 1,
+        choices: [
+          { id: 'regular', name: 'Reguler', priceDeltaRupiah: 0, sortOrder: 1 },
+          { id: 'large', name: 'Besar', priceDeltaRupiah: 10000, sortOrder: 2 },
+        ],
+      },
+    ])
   })
 
   afterEach(() => {
@@ -192,13 +212,26 @@ describe('menu catalog', () => {
     expect(await screen.findByRole('list', { name: 'Teratas' })).toBeInTheDocument()
   })
 
-  it('shows sold-out items as disabled and option products as temporarily unavailable', async () => {
+  it('shows sold-out items as disabled and opens option configuration for option products', async () => {
+    const user = userEvent.setup()
     renderMenu()
 
     await screen.findByRole('list', { name: 'Teratas' })
     expect(screen.getByRole('button', { name: 'Habis' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Pilih' })).toBeDisabled()
-    expect(screen.getByText('Pilihan menu belum tersedia.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Pilih' }))
+    expect(await screen.findByRole('dialog', { name: 'Matcha Latte' })).toBeVisible()
+    expect(screen.getByText('Ukuran')).toBeInTheDocument()
+  })
+
+  it('rejects adding an option product until required options are selected', async () => {
+    const user = userEvent.setup()
+    renderMenu()
+
+    await user.click(await screen.findByRole('button', { name: 'Pilih' }))
+    const addButton = await screen.findByRole('button', { name: /Pilih \(Rp/ })
+    await user.click(addButton)
+
+    expect(screen.getByText('Ukuran wajib dipilih.')).toBeInTheDocument()
   })
 
   it('keeps stepper quantities and subtotal aligned with the persisted cart after remount', async () => {

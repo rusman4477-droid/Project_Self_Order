@@ -8,8 +8,11 @@ import {
   getCartSubtotal,
   getProductQuantity,
   incrementCart,
+  incrementCartLine,
   loadCart,
   reconcileCart,
+  decrementCartLine,
+  removeCartLine,
   saveCart,
 } from '../utils/cartStore'
 import type { CartLineItem } from '../utils/cartStore'
@@ -84,6 +87,27 @@ export function useCartStore(products: MenuProduct[], menuLoaded: boolean) {
     [commit, lines],
   )
 
+  const incrementLine = useCallback(
+    (lineKey: string) => {
+      commit(incrementCartLine(lines, lineKey))
+    },
+    [commit, lines],
+  )
+
+  const decrementLine = useCallback(
+    (lineKey: string) => {
+      commit(decrementCartLine(lines, lineKey))
+    },
+    [commit, lines],
+  )
+
+  const removeLine = useCallback(
+    (lineKey: string) => {
+      commit(removeCartLine(lines, lineKey))
+    },
+    [commit, lines],
+  )
+
   const reset = useCallback(() => {
     try {
       clearSavedCart()
@@ -104,6 +128,9 @@ export function useCartStore(products: MenuProduct[], menuLoaded: boolean) {
     add,
     addConfigured,
     removeOne,
+    incrementLine,
+    decrementLine,
+    removeLine,
     reset,
   }
 }

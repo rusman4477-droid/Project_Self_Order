@@ -119,6 +119,10 @@ describe('customer data RPC', () => {
               display_name: 'Makan Kuy',
               logo_url: null,
               google_maps_url: 'https://maps.google.com/?q=Makan+Kuy',
+              tax_basis_points: 0,
+              service_fee_basis_points: 0,
+              qris_enabled: true,
+              cash_enabled: true,
             },
           ]),
           { status: 200 },
@@ -130,6 +134,10 @@ describe('customer data RPC', () => {
       displayName: 'Makan Kuy',
       logoUrl: null,
       googleMapsUrl: 'https://maps.google.com/?q=Makan+Kuy',
+      taxBasisPoints: 0,
+      serviceFeeBasisPoints: 0,
+      qrisEnabled: true,
+      cashEnabled: true,
     })
   })
 
@@ -145,6 +153,10 @@ describe('customer data RPC', () => {
               display_name: 'Makan Kuy',
               logo_url: null,
               google_maps_url: 'javascript:alert(1)',
+              tax_basis_points: 0,
+              service_fee_basis_points: 0,
+              qris_enabled: true,
+              cash_enabled: true,
             },
           ]),
           { status: 200 },
