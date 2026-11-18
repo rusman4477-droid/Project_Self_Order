@@ -24,8 +24,10 @@
 
 - [x] Prompt 3.1: Edge Function `create-order`, validasi dan kalkulasi harga server, token/nomor/idempotensi, batas order per meja, pelunasan kasir/server atomik, dan kedaluwarsa terjadwal.
 - [x] Implementasi Prompt 3.2: Edge Function QRIS, webhook terverifikasi/idempoten, pengecekan status ber-rate-limit, percobaan pembayaran, dan panduan Sandbox.
-- [ ] Uji Sandbox end-to-end masih menunggu akun/kunci Sandbox dan simulasi QRIS.
-- [ ] Prompt 3.3: halaman status pembayaran dan nota PDF.
+- [x] Prompt 3.3 (sisi pelanggan): checkout idempoten, daftar token aktif, Edge Function `get-order`, halaman status, polling, countdown, QRIS/kasir, retry, pembatalan, kedaluwarsa, dan pesan ulang.
+- [x] Uji UI checkout/status, Edge Functions, dan RPC status/pindah kasir di PostgreSQL lokal dalam transaksi yang di-rollback.
+- [ ] Uji Sandbox end-to-end dan buka tautan dari perangkat lain masih memerlukan kunci Sandbox, simulasi QRIS, dan pemeriksaan manual.
+- [ ] Nota PDF belum dikerjakan, sesuai batas cakupan Prompt 3.3.
 
 ## Tahap 4: Dashboard dapur dan kasir
 

@@ -55,3 +55,10 @@
   ROLLBACK;
   ```
   Hasil `true` berarti lunas; `false` berarti sudah kedaluwarsa/dibatalkan. Ganti `ROLLBACK` dengan `COMMIT` hanya bila perubahan ingin disimpan.
+
+- **Lookup status pelanggan Prompt 3.3:** halaman status memanggil Edge Function `get-order` dengan token UUID. Fungsi memakai RPC yang hanya dapat dieksekusi `service_role`, mengembalikan snapshot order yang diizinkan, dan menyertakan data nota hanya setelah pembayaran tercatat lunas. Browser tidak membaca tabel order atau pembayaran.
+- **Polling status Prompt 3.3:** status order diperbarui setiap 5 detik. Pengecekan cadangan Midtrans dijalankan setiap 10 detik hanya untuk QRIS yang memiliki percobaan aktif. Tidak memakai Realtime pelanggan agar tidak membuka akses tabel.
+- **Pindah ke kasir Prompt 3.3:** atas pilihan pemilik, order QRIS hanya dapat dipindah setelah percobaan QRIS tidak lagi pending, pembayaran order masih menunggu, batas bayar belum lewat, dan kasir aktif. RPC menolak pergantian saat transaksi QRIS masih pending.
+- **Tampilan QRIS Prompt 3.3:** mengikuti kontrak plan 12.6, browser menampilkan URL gambar QR yang diberikan server Midtrans. Pustaka QR tidak dipakai karena mengodekan URL gambar akan menghasilkan QR tautan biasa, bukan kode pembayaran.
+- **Pesan ulang Prompt 3.3:** snapshot order lama dipetakan ke menu dan pilihan aktif berdasarkan nama grup/pilihan. Harga selalu dimuat ulang dari katalog server; jika item atau pilihan sudah tidak tersedia, pelanggan menerima pesan dan tidak dibuatkan order otomatis.
+- **Antarmuka status Prompt 3.3:** ENERGY 1 / RHYTHM 2 / MOTION 1. Ringkasan pembayaran, progres lima tahap, panel pembayaran, dan snapshot item disusun menurut tindakan pelanggan berikutnya. Ikon jam, centang, dapur, paket, dan silang menandai makna status; teks tetap ditampilkan agar warna bukan satu-satunya penanda.
