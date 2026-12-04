@@ -173,3 +173,28 @@ export async function getAdminFeedbackList({
     totalCount: result.count,
   }
 }
+
+export async function saveAdminFeedbackFollowup(input: {
+  id: string
+  status: FeedbackFollowupStatus
+  internalNote: string
+}): Promise<void> {
+  if (Array.from(input.internalNote).length > 500) {
+    throw new Error('Catatan internal maksimal 500 karakter.')
+  }
+
+  const { data, error } = await getSupabaseClient()
+    .from('feedback')
+    .update({
+      followup_status: input.status,
+      internal_note: input.internalNote.trim() || null,
+    })
+    .eq('id', input.id)
+    .select('id')
+    .maybeSingle()
+
+  if (error) throw error
+  if (!data) {
+    throw new Error('Masukan tidak ditemukan atau tidak dapat diperbarui.')
+  }
+}

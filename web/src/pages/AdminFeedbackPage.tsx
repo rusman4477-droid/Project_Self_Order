@@ -6,6 +6,7 @@ import { Button, EmptyState, ErrorState, Spinner } from '../components'
 import {
   ADMIN_FEEDBACK_PAGE_SIZE,
   getAdminFeedbackList,
+  saveAdminFeedbackFollowup,
   type AdminFeedbackRecord,
   type AdminFeedbackFilters,
   type FeedbackFollowupStatus,
@@ -28,8 +29,42 @@ function isFollowupStatus(value: string): value is FeedbackFollowupStatus {
   )
 }
 
-function FeedbackCard({ record }: { record: AdminFeedbackRecord }) {
+function FeedbackCard({
+  record,
+  onSaved,
+}: {
+  record: AdminFeedbackRecord
+  onSaved: () => void
+}) {
+  const [status, setStatus] = useState(record.followupStatus)
+  const [note, setNote] = useState(record.internalNote ?? '')
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState(false)
+  const [saved, setSaved] = useState(false)
   const needsFollowup = record.rating <= 3
+  const noteLength = Array.from(note).length
+
+  async function handleSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (saving || noteLength > 500) return
+
+    setSaving(true)
+    setSaveError(false)
+    setSaved(false)
+    try {
+      await saveAdminFeedbackFollowup({
+        id: record.id,
+        status,
+        internalNote: note,
+      })
+      setSaved(true)
+      onSaved()
+    } catch {
+      setSaveError(true)
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
     <article className="admin-feedback-card">
@@ -56,7 +91,71 @@ function FeedbackCard({ record }: { record: AdminFeedbackRecord }) {
       <p className="admin-feedback-card__status">
         <span>{feedbackText.followupLabel}</span>
         <strong>{statusLabel(record.followupStatus)}</strong>
+        {record.followupUpdatedAt ? (
+          <time dateTime={record.followupUpdatedAt}>
+            {feedbackText.followupUpdated(
+              formatWita(record.followupUpdatedAt),
+            )}
+          </time>
+        ) : null}
       </p>
+      <form
+        className="admin-feedback-card__form"
+        aria-label={feedbackText.followupFormLabel(record.orderNumber)}
+        onSubmit={(event) => void handleSave(event)}
+      >
+        <label htmlFor={`feedback-status-${record.id}`}>
+          {feedbackText.statusFilter}
+          <select
+            id={`feedback-status-${record.id}`}
+            value={status}
+            onChange={(event) => {
+              const value = event.target.value
+              if (isFollowupStatus(value)) setStatus(value)
+            }}
+          >
+            {Object.entries(feedbackText.statusLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label htmlFor={`feedback-note-${record.id}`}>
+          {feedbackText.internalNoteLabel}
+          <textarea
+            id={`feedback-note-${record.id}`}
+            value={note}
+            maxLength={1000}
+            aria-describedby={`feedback-note-count-${record.id}`}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </label>
+        <p
+          className="admin-feedback-card__note-count"
+          id={`feedback-note-count-${record.id}`}
+        >
+          {feedbackText.internalNoteCount(noteLength)}
+        </p>
+        {noteLength > 500 ? (
+          <p className="admin-feedback-card__error" role="alert">
+            {feedbackText.internalNoteTooLong}
+          </p>
+        ) : null}
+        {saveError ? (
+          <p className="admin-feedback-card__error" role="alert">
+            {feedbackText.saveError}
+          </p>
+        ) : null}
+        {saved ? (
+          <p className="admin-feedback-card__saved" role="status">
+            {feedbackText.saved}
+          </p>
+        ) : null}
+        <Button type="submit" loading={saving} disabled={noteLength > 500}>
+          {feedbackText.saveFollowup}
+        </Button>
+      </form>
     </article>
   )
 }
@@ -129,7 +228,11 @@ export function AdminFeedbackPage() {
         </div>
       </header>
 
-      <form className="admin-feedback__filters" onSubmit={applyFilters}>
+      <form
+        className="admin-feedback__filters"
+        aria-label={feedbackText.filtersLabel}
+        onSubmit={applyFilters}
+      >
         <label>
           {feedbackText.dateFrom}
           <input
@@ -236,7 +339,10 @@ export function AdminFeedbackPage() {
           <ul className="admin-feedback__list">
             {records.map((record) => (
               <li key={record.id}>
-                <FeedbackCard record={record} />
+                <FeedbackCard
+                  record={record}
+                  onSaved={() => setReloadKey((key) => key + 1)}
+                />
               </li>
             ))}
           </ul>

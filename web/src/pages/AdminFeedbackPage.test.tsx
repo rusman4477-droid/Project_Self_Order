@@ -4,14 +4,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import {
   getAdminFeedbackList,
+  saveAdminFeedbackFollowup,
   type AdminFeedbackRecord,
 } from '../services/adminFeedbackData'
 import { AdminFeedbackPage } from './AdminFeedbackPage'
 
-vi.mock('../services/adminFeedbackData', () => ({
-  ADMIN_FEEDBACK_PAGE_SIZE: 20,
+const feedbackService = vi.hoisted(() => ({
   getAdminFeedbackList: vi.fn(),
+  saveAdminFeedbackFollowup: vi.fn(),
 }))
+
+vi.mock('../services/adminFeedbackData', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../services/adminFeedbackData')>()
+  return {
+    ...actual,
+    getAdminFeedbackList: feedbackService.getAdminFeedbackList,
+    saveAdminFeedbackFollowup: feedbackService.saveAdminFeedbackFollowup,
+  }
+})
 
 const record: AdminFeedbackRecord = {
   id: 'feedback-1',
@@ -32,6 +43,7 @@ describe('admin feedback page', () => {
       records: [record],
       totalCount: 1,
     })
+    vi.mocked(saveAdminFeedbackFollowup).mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -52,7 +64,11 @@ describe('admin feedback page', () => {
     expect(
       within(screen.getByRole('article')).getByText('5 dari 5 bintang'),
     ).toBeVisible()
-    expect(within(screen.getByRole('article')).getByText('Belum dibaca')).toBeVisible()
+    expect(
+      within(screen.getByRole('article')).getByText('Belum dibaca', {
+        selector: 'strong',
+      }),
+    ).toBeVisible()
   })
 
   it('explains when there are no submitted ratings', async () => {
@@ -86,12 +102,15 @@ describe('admin feedback page', () => {
     )
 
     expect(await screen.findByText('Perlu tindak lanjut')).toBeVisible()
-    await user.clear(screen.getByLabelText('Dari tanggal'))
-    await user.type(screen.getByLabelText('Dari tanggal'), '2026-12-01')
-    await user.type(screen.getByLabelText('Sampai tanggal'), '2026-12-04')
-    await user.selectOptions(screen.getByLabelText('Bintang'), '3')
+    const filters = screen.getByRole('form', { name: 'Filter masukan' })
+    await user.type(within(filters).getByLabelText('Dari tanggal'), '2026-12-01')
+    await user.type(
+      within(filters).getByLabelText('Sampai tanggal'),
+      '2026-12-04',
+    )
+    await user.selectOptions(within(filters).getByLabelText('Bintang'), '3')
     await user.selectOptions(
-      screen.getByLabelText('Status tindak lanjut'),
+      within(filters).getByLabelText('Status tindak lanjut'),
       'belum_dibaca',
     )
     await user.click(screen.getByRole('button', { name: 'Terapkan filter' }))
@@ -130,6 +149,42 @@ describe('admin feedback page', () => {
       rating: 'semua',
       status: 'semua',
       page: 1,
+    })
+  })
+
+  it('saves status and private notes only after explicit submission', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getAdminFeedbackList)
+      .mockResolvedValueOnce({ records: [record], totalCount: 1 })
+      .mockResolvedValue({
+        records: [
+          { ...record, followupStatus: 'ditangani', internalNote: 'Dihubungi.' },
+        ],
+        totalCount: 1,
+      })
+
+    render(
+      <MemoryRouter>
+        <AdminFeedbackPage />
+      </MemoryRouter>,
+    )
+
+    const article = await screen.findByRole('article')
+    await user.selectOptions(
+      within(article).getByLabelText('Status tindak lanjut'),
+      'ditangani',
+    )
+    await user.type(within(article).getByLabelText('Catatan internal'), 'Dihubungi.')
+    expect(saveAdminFeedbackFollowup).not.toHaveBeenCalled()
+    await user.click(
+      within(article).getByRole('button', { name: 'Simpan tindak lanjut' }),
+    )
+
+    expect(await screen.findByText('Tindak lanjut tersimpan.')).toBeVisible()
+    expect(saveAdminFeedbackFollowup).toHaveBeenCalledWith({
+      id: record.id,
+      status: 'ditangani',
+      internalNote: 'Dihubungi.',
     })
   })
 })

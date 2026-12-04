@@ -580,6 +580,9 @@ const baseTeks = {
       noComment: 'Pelanggan tidak menambahkan komentar.',
       needsFollowup: 'Perlu tindak lanjut',
       followupLabel: 'Tindak lanjut',
+      followupFormLabel: (orderNumber: string) =>
+        `Tindak lanjut pesanan ${orderNumber}`,
+      filtersLabel: 'Filter masukan',
       dateFrom: 'Dari tanggal',
       dateTo: 'Sampai tanggal',
       ratingFilter: 'Bintang',
@@ -597,6 +600,13 @@ const baseTeks = {
       nextPage: 'Berikutnya',
       pageNumber: (current: number, total: number) =>
         `Halaman ${current} dari ${total}`,
+      internalNoteLabel: 'Catatan internal',
+      internalNoteCount: (count: number) => `${count}/500 karakter`,
+      internalNoteTooLong: 'Catatan internal maksimal 500 karakter.',
+      saveFollowup: 'Simpan tindak lanjut',
+      saveError: 'Tindak lanjut gagal disimpan. Periksa koneksi, lalu coba lagi.',
+      saved: 'Tindak lanjut tersimpan.',
+      followupUpdated: (date: string) => `Diperbarui ${date}`,
       statusLabels: {
         belum_dibaca: 'Belum dibaca',
         sudah_dibaca: 'Sudah dibaca',
