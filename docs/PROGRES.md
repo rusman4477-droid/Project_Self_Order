@@ -55,4 +55,8 @@
 
 ## Tahap 7: Penyempurnaan
 
+- [x] Prompt 7.1: pengaturan kafe, unggah logo, meja, regenerasi kode dan QR, cetak QR, serta pengelolaan akun staf khusus admin.
+- [x] Tes halaman dan layanan pengaturan, guard staf, konversi persentase ke basis poin, tujuan QR dari `VITE_PUBLIC_URL`, dan Edge Function akun staf.
+- [ ] Jalankan migrasi serta `supabase/tests/admin_settings.sql` pada database lokal; verifikasi login admin/staf dan pindai QR dengan perangkat terpisah setelah konfigurasi tersedia.
+- [ ] Uji deploy `manage-staff` pada project hosted dan penyimpanan logo di Storage hosted.
 - [ ] Kondisi gagal/kosong/memuat, aksesibilitas, responsivitas, kontrol akses, dan uji ulang.

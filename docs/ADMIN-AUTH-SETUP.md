@@ -16,8 +16,9 @@
    DO UPDATE SET role = 'admin', is_active = true;
    ```
 
-5. Buat akun staf melalui dashboard Supabase, lalu tetapkan profil dengan cara yang sama dan peran `'staf'`. Kredensial hanya dikelola di Supabase, bukan di repo atau browser storage.
-6. Sediakan `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` di `web/.env` lokal. Jangan menaruh service-role key di frontend.
+5. Setelah Prompt 7.1 tersedia, buat dan kelola akun staf dari `/admin/pengaturan` menggunakan akun admin. Edge Function `manage-staff` memeriksa peran admin sebelum memakai service role; setiap akun baru hanya mendapat peran staf.
+6. Deploy fungsi ke project hosted dengan `supabase functions deploy manage-staff`. Pastikan secret bawaan `SUPABASE_URL`, `SUPABASE_ANON_KEY`, dan `SUPABASE_SERVICE_ROLE_KEY` tersedia untuk Edge Function. Jangan menaruh service-role key di frontend atau repo.
+7. Sediakan `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` di `web/.env` lokal. Atur `VITE_PUBLIC_URL` ke origin situs tanpa path, misalnya `https://kafe.example`, agar QR meja membuka URL `/m/{kode}` yang benar.
 
 Sesi Auth disimpan di `sessionStorage`, bukan `localStorage`. Sesi tetap tersedia saat halaman dimuat ulang dalam tab yang sama dan dihapus saat tab ditutup.
 
@@ -26,8 +27,10 @@ Sesi Auth disimpan di `sessionStorage`, bukan `localStorage`. Sesi tetap tersedi
 1. Login menggunakan akun admin, buka `/admin`, `/admin/pelayan`, `/admin/menu`, `/admin/feedback`, dan `/admin/pengaturan`; semua rute harus menampilkan shell dashboard.
 2. Keluar, lalu login menggunakan akun staf. Buka `/admin/menu`, `/admin`, dan `/admin/pelayan`; akses harus diizinkan.
 3. Sebagai staf, buka langsung `/admin/feedback` dan `/admin/pengaturan`. Halaman harus menampilkan **Tidak punya akses** dan tidak memuat data privat.
-4. Uji ulang kebijakan database dengan `supabase/tests/rls.sql` pada database lokal. Tes memeriksa staf tidak dapat membaca feedback/pengaturan dan admin dapat membaca feedback. Jalankan hanya pada database lokal pengujian karena berkas memakai fixture transaksional.
+4. Uji ulang kebijakan database dengan `supabase/tests/rls.sql` dan `supabase/tests/admin_settings.sql` pada database lokal. Tes pengaturan memeriksa metode pembayaran dan validitas kode meja lama setelah regenerasi. Jalankan hanya pada database lokal pengujian karena berkas memakai fixture transaksional.
 5. Pastikan tombol **Keluar** mengakhiri sesi. Refresh halaman dashboard setelah login untuk memastikan sesi tab yang sama dipulihkan.
 6. Bandingkan angka navigasi menunggu bayar, pesanan baru, dan panggilan aktif dengan data lokal. Perubahan data harus memperbarui angka melalui Realtime atau paling lambat melalui polling cadangan.
+7. Di `/admin/pengaturan`, buat akun staf, atur ulang kata sandi, lalu nonaktifkan akun uji. Pastikan akses staf langsung ke `/admin/pengaturan` ditolak.
+8. Unduh QR aktif dan pindai dengan perangkat lain; pastikan membuka meja yang benar. Setelah kode dibuat ulang, pindai QR lama dan pastikan kode tidak lagi lolos validasi.
 
-Jika project hosted digunakan, akun dan langkah dashboard Supabase harus disiapkan terpisah dari konfigurasi Supabase lokal.
+Jika project hosted digunakan, akun admin awal dan langkah dashboard Supabase harus disiapkan terpisah dari konfigurasi Supabase lokal.
