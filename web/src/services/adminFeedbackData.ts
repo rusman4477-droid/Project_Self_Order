@@ -23,6 +23,11 @@ export type AdminFeedbackList = {
   totalCount: number
 }
 
+export type AdminFeedbackSummary = {
+  ratingCount: number
+  ratingAverage: number | null
+}
+
 export type AdminFeedbackFilters = {
   from: string
   to: string
@@ -197,4 +202,54 @@ export async function saveAdminFeedbackFollowup(input: {
   if (!data) {
     throw new Error('Masukan tidak ditemukan atau tidak dapat diperbarui.')
   }
+}
+
+export async function getAdminFeedbackSummary(input: {
+  from: string
+  to: string
+}): Promise<AdminFeedbackSummary> {
+  const { data, error } = await getSupabaseClient().rpc(
+    'get_admin_feedback_summary',
+    {
+      p_from: input.from || null,
+      p_to: input.to || null,
+    },
+  )
+
+  if (error) throw error
+  const [summary] = rows(data, 'ringkasan rating')
+  if (!summary) {
+    throw new Error('Ringkasan rating tidak dikembalikan server.')
+  }
+
+  const rawCount = summary.rating_count
+  const ratingCount =
+    typeof rawCount === 'number'
+      ? rawCount
+      : typeof rawCount === 'string'
+        ? Number(rawCount)
+        : Number.NaN
+  if (!Number.isSafeInteger(ratingCount) || ratingCount < 0) {
+    throw new Error('Jumlah rating dari server tidak valid.')
+  }
+
+  const rawAverage = summary.rating_average
+  const ratingAverage =
+    rawAverage === null
+      ? null
+      : typeof rawAverage === 'number' || typeof rawAverage === 'string'
+        ? Number(rawAverage)
+        : Number.NaN
+  if (
+    (ratingCount === 0 && ratingAverage !== null) ||
+    (ratingCount > 0 &&
+      (ratingAverage === null ||
+        !Number.isFinite(ratingAverage) ||
+        ratingAverage < 1 ||
+        ratingAverage > 5))
+  ) {
+    throw new Error('Rata-rata rating dari server tidak valid.')
+  }
+
+  return { ratingCount, ratingAverage }
 }

@@ -6,9 +6,11 @@ import { Button, EmptyState, ErrorState, Spinner } from '../components'
 import {
   ADMIN_FEEDBACK_PAGE_SIZE,
   getAdminFeedbackList,
+  getAdminFeedbackSummary,
   saveAdminFeedbackFollowup,
   type AdminFeedbackRecord,
   type AdminFeedbackFilters,
+  type AdminFeedbackSummary,
   type FeedbackFollowupStatus,
 } from '../services/adminFeedbackData'
 import { teks } from '../teks/id'
@@ -27,6 +29,24 @@ function isFollowupStatus(value: string): value is FeedbackFollowupStatus {
     value === 'sudah_dibaca' ||
     value === 'ditangani'
   )
+}
+
+function dateLabel(value: string): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(`${value}T00:00:00Z`))
+}
+
+function summaryRangeLabel(from: string, to: string): string {
+  if (from && to) {
+    return feedbackText.summaryRangeBetween(dateLabel(from), dateLabel(to))
+  }
+  if (from) return feedbackText.summaryRangeFrom(dateLabel(from))
+  if (to) return feedbackText.summaryRangeTo(dateLabel(to))
+  return feedbackText.summaryRangeAll
 }
 
 function FeedbackCard({
@@ -170,6 +190,7 @@ const initialFilters: AdminFeedbackFilters = {
 export function AdminFeedbackPage() {
   const [records, setRecords] = useState<AdminFeedbackRecord[]>([])
   const [totalCount, setTotalCount] = useState(0)
+  const [summary, setSummary] = useState<AdminFeedbackSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [draftFilters, setDraftFilters] = useState(initialFilters)
@@ -180,11 +201,15 @@ export function AdminFeedbackPage() {
 
   useEffect(() => {
     let active = true
-    getAdminFeedbackList({ ...filters, page })
-      .then((result) => {
+    Promise.all([
+      getAdminFeedbackList({ ...filters, page }),
+      getAdminFeedbackSummary({ from: filters.from, to: filters.to }),
+    ])
+      .then(([result, nextSummary]) => {
         if (!active) return
         setRecords(result.records)
         setTotalCount(result.totalCount)
+        setSummary(nextSummary)
       })
       .catch(() => {
         if (active) setLoadError(true)
@@ -323,16 +348,34 @@ export function AdminFeedbackPage() {
           onRetry={retryLoading}
         />
       ) : records.length === 0 ? (
-        <EmptyState
-          title={totalCount === 0 ? feedbackText.emptyTitle : feedbackText.noResultsTitle}
-          description={
-            totalCount === 0
-              ? feedbackText.emptyDescription
-              : feedbackText.noResultsDescription
-          }
-        />
+        <>
+          {summary ? (
+            <FeedbackSummary
+              summary={summary}
+              range={summaryRangeLabel(filters.from, filters.to)}
+            />
+          ) : null}
+          <EmptyState
+            title={
+              summary?.ratingCount === 0
+                ? feedbackText.emptyTitle
+                : feedbackText.noResultsTitle
+            }
+            description={
+              summary?.ratingCount === 0
+                ? feedbackText.emptyDescription
+                : feedbackText.noResultsDescription
+            }
+          />
+        </>
       ) : (
         <>
+          {summary ? (
+            <FeedbackSummary
+              summary={summary}
+              range={summaryRangeLabel(filters.from, filters.to)}
+            />
+          ) : null}
           <p className="admin-feedback__count">
             {feedbackText.filteredCount(totalCount)}
           </p>
@@ -376,5 +419,40 @@ export function AdminFeedbackPage() {
         </>
       )}
     </main>
+  )
+}
+
+function FeedbackSummary({
+  summary,
+  range,
+}: {
+  summary: AdminFeedbackSummary
+  range: string
+}) {
+  const average =
+    summary.ratingAverage === null
+      ? feedbackText.noAverage
+      : new Intl.NumberFormat('id-ID', {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        }).format(summary.ratingAverage)
+
+  return (
+    <section
+      className="admin-feedback-summary"
+      aria-label={feedbackText.summaryHeading}
+    >
+      <p className="admin-feedback-summary__range">{range}</p>
+      <dl>
+        <div>
+          <dt>{feedbackText.summaryCount}</dt>
+          <dd>{summary.ratingCount}</dd>
+        </div>
+        <div>
+          <dt>{feedbackText.summaryAverage}</dt>
+          <dd>{average}</dd>
+        </div>
+      </dl>
+    </section>
   )
 }

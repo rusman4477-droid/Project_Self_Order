@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import {
   getAdminFeedbackList,
+  getAdminFeedbackSummary,
   saveAdminFeedbackFollowup,
   type AdminFeedbackRecord,
 } from '../services/adminFeedbackData'
@@ -11,6 +12,7 @@ import { AdminFeedbackPage } from './AdminFeedbackPage'
 
 const feedbackService = vi.hoisted(() => ({
   getAdminFeedbackList: vi.fn(),
+  getAdminFeedbackSummary: vi.fn(),
   saveAdminFeedbackFollowup: vi.fn(),
 }))
 
@@ -20,6 +22,7 @@ vi.mock('../services/adminFeedbackData', async (importOriginal) => {
   return {
     ...actual,
     getAdminFeedbackList: feedbackService.getAdminFeedbackList,
+    getAdminFeedbackSummary: feedbackService.getAdminFeedbackSummary,
     saveAdminFeedbackFollowup: feedbackService.saveAdminFeedbackFollowup,
   }
 })
@@ -42,6 +45,10 @@ describe('admin feedback page', () => {
     vi.mocked(getAdminFeedbackList).mockResolvedValue({
       records: [record],
       totalCount: 1,
+    })
+    vi.mocked(getAdminFeedbackSummary).mockResolvedValue({
+      ratingCount: 1,
+      ratingAverage: 5,
     })
     vi.mocked(saveAdminFeedbackFollowup).mockResolvedValue(undefined)
   })
@@ -69,12 +76,21 @@ describe('admin feedback page', () => {
         selector: 'strong',
       }),
     ).toBeVisible()
+    expect(screen.getByText('Jumlah rating')).toBeVisible()
+    expect(screen.getByText('Rata-rata rating').nextElementSibling).toHaveTextContent(
+      '5,0',
+    )
+    expect(screen.getByText('Rentang ringkasan: semua tanggal')).toBeVisible()
   })
 
   it('explains when there are no submitted ratings', async () => {
     vi.mocked(getAdminFeedbackList).mockResolvedValue({
       records: [],
       totalCount: 0,
+    })
+    vi.mocked(getAdminFeedbackSummary).mockResolvedValue({
+      ratingCount: 0,
+      ratingAverage: null,
     })
 
     render(
@@ -124,6 +140,10 @@ describe('admin feedback page', () => {
       rating: 3,
       status: 'belum_dibaca',
       page: 0,
+    })
+    expect(getAdminFeedbackSummary).toHaveBeenLastCalledWith({
+      from: '2026-12-01',
+      to: '2026-12-04',
     })
   })
 

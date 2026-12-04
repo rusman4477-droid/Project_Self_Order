@@ -607,6 +607,17 @@ const baseTeks = {
       saveError: 'Tindak lanjut gagal disimpan. Periksa koneksi, lalu coba lagi.',
       saved: 'Tindak lanjut tersimpan.',
       followupUpdated: (date: string) => `Diperbarui ${date}`,
+      summaryHeading: 'Ringkasan rating',
+      summaryRangeAll: 'Rentang ringkasan: semua tanggal',
+      summaryRangeBetween: (from: string, to: string) =>
+        `Rentang ringkasan: ${from} hingga ${to}`,
+      summaryRangeFrom: (from: string) =>
+        `Rentang ringkasan: mulai ${from}`,
+      summaryRangeTo: (to: string) =>
+        `Rentang ringkasan: sampai ${to}`,
+      summaryCount: 'Jumlah rating',
+      summaryAverage: 'Rata-rata rating',
+      noAverage: 'Belum ada rating',
       statusLabels: {
         belum_dibaca: 'Belum dibaca',
         sudah_dibaca: 'Sudah dibaca',

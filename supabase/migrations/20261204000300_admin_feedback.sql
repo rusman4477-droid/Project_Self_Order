@@ -45,3 +45,42 @@ REVOKE ALL ON FUNCTION public.set_feedback_followup_updated_at() FROM PUBLIC;
 REVOKE INSERT, UPDATE, DELETE ON public.feedback FROM authenticated;
 GRANT UPDATE (followup_status, internal_note)
   ON public.feedback TO authenticated;
+
+CREATE FUNCTION public.get_admin_feedback_summary(
+  p_from date,
+  p_to date
+)
+RETURNS TABLE (rating_count bigint, rating_average numeric)
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+BEGIN
+  IF p_from IS NOT NULL AND p_to IS NOT NULL AND p_from > p_to THEN
+    RAISE EXCEPTION 'Rentang tanggal feedback tidak valid'
+      USING ERRCODE = '22023';
+  END IF;
+
+  RETURN QUERY
+  SELECT count(*)::bigint, avg(feedback.rating)::numeric
+  FROM public.feedback AS feedback
+  WHERE (
+      p_from IS NULL
+      OR feedback.created_at >= (
+        p_from::timestamp AT TIME ZONE 'Asia/Makassar'
+      )
+    )
+    AND (
+      p_to IS NULL
+      OR feedback.created_at < (
+        (p_to + 1)::timestamp AT TIME ZONE 'Asia/Makassar'
+      )
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_admin_feedback_summary(date, date)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_admin_feedback_summary(date, date)
+  TO authenticated;
