@@ -101,6 +101,9 @@
 - **Akun staf Prompt 7.1:** operasi buat, daftar, nonaktifkan, dan reset kata sandi berjalan lewat Edge Function `manage-staff`. Fungsi memeriksa JWT dan RPC `is_admin` sebelum memakai service role; akun baru hanya berperan staf. Admin memasukkan kata sandi baru, minimum 12 karakter, dan kata sandi tidak disimpan di browser storage.
 - **Logo dan QR Prompt 7.1:** logo memakai bucket `menu-photos` yang kebijakannya sudah admin-only, serta alur resize gambar yang telah digunakan foto menu. QR dibuat lokal dengan paket `qrcode`; `VITE_PUBLIC_URL` wajib berupa origin situs tanpa path. Regenerasi memperbarui `public_code` sehingga tautan lama gagal pada validasi meja server.
 - **Antarmuka Prompt 7.1:** ENERGY 1 / RHYTHM 2 / MOTION 1 mengikuti tema dan batas visual plan. Form identitas kafe mendahului daftar meja dan akun karena itu urutan kerja admin; bayangan tipis hanya mengelompokkan baris meja/staf. Tidak membuat logo atau ikon dekoratif.
+- **Pelunasan kasir kedaluwarsa:** staf/admin menerima penolakan eksplisit untuk order kasir yang sudah lewat tenggat; settlement QRIS terverifikasi oleh service role tetap dapat melunasi order terlambat sesuai bagian 11.3. Perubahan berada di migrasi `20261204000500_expired_cash_payment_rejection.sql` dan diuji bersama tes order.
+- **Nomor order pada tes RLS:** tes menghitung nomor berikutnya dari counter tanggal setempat yang sudah ada, bukan mengasumsikan urutan selalu mulai `001`. Ini membuat tes tetap valid di database lokal yang sudah memiliki order tanpa mengubah generator produksi.
+- **Fokus dan warna status:** fokus keyboard memakai aksen oranye gelap dan warna semantik tambahan dipusatkan sebagai token tema, bukan nilai warna literal di komponen. Perubahan menjaga fokus terlihat, kontras teks minimal 4.5:1, dan status tetap disertai label/ikon.
 
 ## 23 November 2026
 
