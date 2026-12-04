@@ -12,6 +12,12 @@ const menuService = vi.hoisted(() => ({
   getAdminMenuData: vi.fn(),
 }))
 
+const feedbackService = vi.hoisted(() => ({
+  getAdminFeedbackList: vi.fn(),
+  getAdminFeedbackSummary: vi.fn(),
+  saveAdminFeedbackFollowup: vi.fn(),
+}))
+
 vi.mock('../services/AdminAuthProvider', () => ({
   AdminAuthProvider: ({ children }: PropsWithChildren) => children,
 }))
@@ -43,6 +49,12 @@ vi.mock('../services/adminMenuData', () => ({
   saveProduct: vi.fn(),
   setProductAvailability: vi.fn(),
   uploadMenuPhoto: vi.fn(),
+}))
+vi.mock('../services/adminFeedbackData', () => ({
+  ADMIN_FEEDBACK_PAGE_SIZE: 20,
+  getAdminFeedbackList: feedbackService.getAdminFeedbackList,
+  getAdminFeedbackSummary: feedbackService.getAdminFeedbackSummary,
+  saveAdminFeedbackFollowup: feedbackService.saveAdminFeedbackFollowup,
 }))
 
 vi.mock('../hooks/useAdminNavigationCounts', () => ({
@@ -142,6 +154,8 @@ describe('admin authentication and navigation', () => {
     ).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Feedback' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Pengaturan' })).not.toBeInTheDocument()
+    expect(feedbackService.getAdminFeedbackList).not.toHaveBeenCalled()
+    expect(feedbackService.getAdminFeedbackSummary).not.toHaveBeenCalled()
     await waitFor(() => {
       expect(document.title).toBe('Tidak punya akses | Makan Kuy')
     })

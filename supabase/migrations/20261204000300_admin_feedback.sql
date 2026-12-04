@@ -42,7 +42,9 @@ CREATE TRIGGER feedback_followup_updated_at
   FOR EACH ROW EXECUTE FUNCTION public.set_feedback_followup_updated_at();
 
 REVOKE ALL ON FUNCTION public.set_feedback_followup_updated_at() FROM PUBLIC;
+REVOKE ALL ON public.feedback FROM PUBLIC, anon;
 REVOKE INSERT, UPDATE, DELETE ON public.feedback FROM authenticated;
+GRANT SELECT ON public.feedback TO authenticated;
 GRANT UPDATE (followup_status, internal_note)
   ON public.feedback TO authenticated;
 

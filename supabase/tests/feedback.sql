@@ -45,7 +45,7 @@ VALUES
     'f9200000-0000-4000-8000-000000000001',
     'authenticated',
     'authenticated',
-    'feedback-staff@tests.invalid',
+    'staf@contoh.test',
     '',
     now(),
     '{"provider":"email","providers":["email"]}'::jsonb,
@@ -57,7 +57,7 @@ VALUES
     'f9200000-0000-4000-8000-000000000002',
     'authenticated',
     'authenticated',
-    'feedback-admin@tests.invalid',
+    'admin@contoh.test',
     '',
     now(),
     '{"provider":"email","providers":["email"]}'::jsonb,
@@ -86,7 +86,12 @@ DECLARE
 BEGIN
   IF has_function_privilege('anon', 'public.submit_feedback(uuid,smallint,text)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.get_feedback_prompt_by_token(uuid)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.dismiss_feedback_prompt_by_token(uuid)', 'EXECUTE') THEN
+     OR has_function_privilege('anon', 'public.dismiss_feedback_prompt_by_token(uuid)', 'EXECUTE')
+     OR has_function_privilege(
+       'anon',
+       'public.get_admin_feedback_summary(date,date)',
+       'EXECUTE'
+     ) THEN
     RAISE EXCEPTION 'GAGAL: role publik dapat membaca feedback atau memanggil fungsi token';
   END IF;
 
@@ -136,6 +141,12 @@ BEGIN
      OR public.get_feedback_prompt_by_token(v_token) #>> '{feedback_submitted}' <> 'true' THEN
     RAISE EXCEPTION 'GAGAL: feedback terkirim masih menampilkan prompt';
   END IF;
+  v_prompt := public.get_feedback_prompt_by_token(v_token);
+  IF v_prompt ? 'followup_status'
+     OR v_prompt ? 'internal_note'
+     OR v_prompt ? 'private_comment' THEN
+    RAISE EXCEPTION 'GAGAL: status prompt pelanggan membuka kolom admin';
+  END IF;
 
   v_incomplete := public.create_order(
     'a9200000-0000-4000-8000-000000000001',
@@ -160,12 +171,45 @@ SELECT set_config('request.jwt.claim.role', 'anon', true);
 DO $$
 DECLARE
   v_feedback_count integer;
+  v_read_denied boolean := false;
+  v_write_denied boolean := false;
 BEGIN
-  SELECT count(*) INTO v_feedback_count
-  FROM public.feedback
-  WHERE order_id = current_setting('test.feedback_order_id')::uuid;
-  IF v_feedback_count <> 0 THEN
+  IF has_table_privilege('anon', 'public.feedback', 'SELECT')
+     OR has_table_privilege('anon', 'public.feedback', 'INSERT')
+     OR has_table_privilege('anon', 'public.feedback', 'UPDATE')
+     OR has_table_privilege('anon', 'public.feedback', 'DELETE') THEN
+    RAISE EXCEPTION 'GAGAL: anon memiliki grant langsung ke feedback';
+  END IF;
+
+  BEGIN
+    SELECT count(*) INTO v_feedback_count
+    FROM public.feedback
+    WHERE order_id = current_setting('test.feedback_order_id')::uuid;
+    IF v_feedback_count <> 0 THEN
+      RAISE EXCEPTION 'GAGAL: anon dapat membaca komentar privat';
+    END IF;
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_read_denied := true;
+  END;
+
+  IF NOT v_read_denied AND v_feedback_count <> 0 THEN
     RAISE EXCEPTION 'GAGAL: anon dapat membaca komentar privat';
+  END IF;
+
+  BEGIN
+    INSERT INTO public.feedback (order_id, rating, private_comment)
+    VALUES (
+      current_setting('test.feedback_order_id')::uuid,
+      1,
+      'Tidak boleh ditulis anon'
+    );
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_write_denied := true;
+  END;
+  IF NOT v_write_denied THEN
+    RAISE EXCEPTION 'GAGAL: anon dapat menulis feedback';
   END IF;
 END;
 $$;
@@ -181,12 +225,52 @@ SELECT set_config(
 DO $$
 DECLARE
   v_feedback_count integer;
+  v_rows integer;
+  v_summary record;
 BEGIN
   SELECT count(*) INTO v_feedback_count
   FROM public.feedback
   WHERE order_id = current_setting('test.feedback_order_id')::uuid;
   IF v_feedback_count <> 0 THEN
-    RAISE EXCEPTION 'GAGAL: staf dapat membaca komentar privat';
+    RAISE EXCEPTION 'GAGAL: staf@contoh.test dapat membaca feedback';
+  END IF;
+
+  UPDATE public.feedback
+  SET followup_status = 'sudah_dibaca',
+      internal_note = 'Tidak boleh ditulis staf'
+  WHERE order_id = current_setting('test.feedback_order_id')::uuid;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 0 THEN
+    RAISE EXCEPTION 'GAGAL: staf@contoh.test dapat mengubah tindak lanjut';
+  END IF;
+
+  SELECT * INTO v_summary
+  FROM public.get_admin_feedback_summary(NULL, NULL);
+  IF v_summary.rating_count <> 0 OR v_summary.rating_average IS NOT NULL THEN
+    RAISE EXCEPTION 'GAGAL: ringkasan feedback tidak dibatasi oleh RLS staf';
+  END IF;
+
+  IF has_table_privilege('authenticated', 'public.feedback', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.feedback', 'DELETE')
+     OR has_column_privilege(
+       'authenticated',
+       'public.feedback',
+       'private_comment',
+       'UPDATE'
+     )
+     OR has_column_privilege(
+       'authenticated',
+       'public.feedback',
+       'rating',
+       'UPDATE'
+     )
+     OR has_column_privilege(
+       'authenticated',
+       'public.feedback',
+       'order_id',
+       'UPDATE'
+     ) THEN
+    RAISE EXCEPTION 'GAGAL: akun staf memiliki grant tulis di luar tindak lanjut';
   END IF;
 END;
 $$;
@@ -201,12 +285,148 @@ SELECT set_config(
 DO $$
 DECLARE
   v_feedback_count integer;
+  v_feedback_id uuid;
+  v_feedback_date date;
+  v_expected_count bigint;
+  v_expected_average numeric;
+  v_actual_count bigint;
+  v_actual_average numeric;
+  v_rows integer;
+  v_followup_updated_at timestamptz;
+  v_rejected boolean;
 BEGIN
   SELECT count(*) INTO v_feedback_count
   FROM public.feedback
   WHERE order_id = current_setting('test.feedback_order_id')::uuid;
   IF v_feedback_count <> 1 THEN
     RAISE EXCEPTION 'GAGAL: admin tidak dapat membaca feedback';
+  END IF;
+
+  SELECT feedback.id,
+         (feedback.created_at AT TIME ZONE 'Asia/Makassar')::date
+  INTO v_feedback_id, v_feedback_date
+  FROM public.feedback AS feedback
+  WHERE feedback.order_id =
+    current_setting('test.feedback_order_id')::uuid;
+
+  SELECT count(*)::bigint, avg(feedback.rating)::numeric
+  INTO v_expected_count, v_expected_average
+  FROM public.feedback AS feedback
+  WHERE (feedback.created_at AT TIME ZONE 'Asia/Makassar')::date =
+    v_feedback_date;
+
+  SELECT summary.rating_count, summary.rating_average
+  INTO v_actual_count, v_actual_average
+  FROM public.get_admin_feedback_summary(v_feedback_date, v_feedback_date)
+    AS summary;
+  IF v_actual_count IS DISTINCT FROM v_expected_count
+     OR v_actual_average IS DISTINCT FROM v_expected_average THEN
+    RAISE EXCEPTION 'GAGAL: ringkasan tidak cocok dengan rating dalam rentang WITA';
+  END IF;
+
+  UPDATE public.feedback
+  SET followup_status = 'ditangani',
+      internal_note = 'Pesanan sudah ditindaklanjuti.'
+  WHERE id = v_feedback_id;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 1 THEN
+    RAISE EXCEPTION 'GAGAL: admin tidak dapat memperbarui tindak lanjut';
+  END IF;
+  SELECT feedback.followup_updated_at
+  INTO v_followup_updated_at
+  FROM public.feedback AS feedback
+  WHERE feedback.id = v_feedback_id;
+  IF v_followup_updated_at IS NULL THEN
+    RAISE EXCEPTION 'GAGAL: waktu tindak lanjut tidak dibuat server';
+  END IF;
+
+  v_rejected := false;
+  BEGIN
+    UPDATE public.feedback SET rating = 1 WHERE id = v_feedback_id;
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'GAGAL: admin dapat mengubah rating pelanggan';
+  END IF;
+
+  v_rejected := false;
+  BEGIN
+    UPDATE public.feedback
+    SET private_comment = 'Komentar diubah'
+    WHERE id = v_feedback_id;
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'GAGAL: admin dapat mengubah komentar pelanggan';
+  END IF;
+
+  v_rejected := false;
+  BEGIN
+    UPDATE public.feedback
+    SET order_id = gen_random_uuid()
+    WHERE id = v_feedback_id;
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'GAGAL: admin dapat mengubah order_id feedback';
+  END IF;
+
+  v_rejected := false;
+  BEGIN
+    UPDATE public.feedback
+    SET followup_updated_at = now()
+    WHERE id = v_feedback_id;
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'GAGAL: admin dapat menulis timestamp tindak lanjut langsung';
+  END IF;
+
+  IF NOT has_column_privilege(
+       'authenticated',
+       'public.feedback',
+       'followup_status',
+       'UPDATE'
+     )
+     OR NOT has_column_privilege(
+       'authenticated',
+       'public.feedback',
+       'internal_note',
+       'UPDATE'
+     )
+     OR has_column_privilege(
+       'authenticated',
+       'public.feedback',
+       'followup_updated_at',
+       'UPDATE'
+     ) THEN
+    RAISE EXCEPTION 'GAGAL: grant kolom tindak lanjut tidak sesuai';
+  END IF;
+
+  IF has_table_privilege('authenticated', 'public.feedback', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.feedback', 'DELETE') THEN
+    RAISE EXCEPTION 'GAGAL: admin dapat menambah atau menghapus feedback';
+  END IF;
+
+  v_rejected := false;
+  BEGIN
+    UPDATE public.feedback
+    SET internal_note = repeat('a', 501)
+    WHERE id = v_feedback_id;
+  EXCEPTION
+    WHEN check_violation THEN
+      v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'GAGAL: server tidak membatasi catatan internal 500 karakter';
   END IF;
 END;
 $$;
