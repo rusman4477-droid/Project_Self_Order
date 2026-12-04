@@ -9,13 +9,17 @@ import {
 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button, ErrorState, Skeleton, Spinner } from '../components'
+import { CustomerFeedbackPanel } from '../components/CustomerFeedbackPanel'
 import { ReceiptDetails } from '../components/Receipt'
 import {
   checkCustomerPaymentStatus,
   createQrisPayment,
+  dismissCustomerFeedbackPrompt,
+  getCustomerFeedbackPrompt,
   getCustomerOrder,
   isOrderToken,
   OrderRequestError,
+  submitCustomerFeedback,
   switchCustomerOrderToCashier,
   createCustomerWaiterCall,
 } from '../services/orderData'
@@ -24,12 +28,20 @@ import type {
   OrderItemSnapshot,
   OrderKitchenStatus,
 } from '../services/orderData'
-import { getPublicMenu, getPublicProductOptions } from '../services/customerData'
+import {
+  getPublicCafeInfo,
+  getPublicMenu,
+  getPublicProductOptions,
+} from '../services/customerData'
 import type { CartLineItem, CartOptionSelection } from '../utils/cartStore'
 import { cartLineKey, saveCart } from '../utils/cartStore'
 import { teks } from '../teks/id'
 import { saveActiveOrderToken, removeActiveOrderToken } from '../utils/activeOrder'
 import { saveCustomerSession } from '../utils/customerSession'
+import {
+  readFeedbackPromptMarker,
+  saveFeedbackPromptMarker,
+} from '../utils/feedbackPrompt'
 import { formatRupiah, formatWita } from '../utils/format'
 import './StatusPage.css'
 
@@ -37,6 +49,8 @@ const ORDER_POLL_INTERVAL = 5_000
 const PAYMENT_CHECK_INTERVAL = 10_000
 
 type LoadState = 'loading' | 'ready' | 'error' | 'invalid'
+type FeedbackPromptUiState =
+  'idle' | 'loading' | 'open' | 'closed' | 'submitted' | 'error'
 
 function isTerminalOrder(order: CustomerOrder): boolean {
   return (
@@ -103,11 +117,7 @@ function InvalidStatusLink() {
   )
 }
 
-function StatusProgress({
-  order,
-}: {
-  order: CustomerOrder
-}) {
+function StatusProgress({ order }: { order: CustomerOrder }) {
   const readyLabel =
     order.fulfillmentMode === 'counter'
       ? teks.pages.status.readyCounter
@@ -167,10 +177,7 @@ function lineFromSnapshot(
     categoryName: product.categoryName,
     unitPriceRupiah:
       product.priceRupiah +
-      selectedOptions.reduce(
-        (total, option) => total + option.priceDeltaRupiah,
-        0,
-      ),
+      selectedOptions.reduce((total, option) => total + option.priceDeltaRupiah, 0),
     quantity: item.quantity,
     options: selectedOptions,
     note: item.note ?? '',
@@ -196,13 +203,20 @@ export function StatusPage() {
   const [waiterCallOutcome, setWaiterCallOutcome] = useState<
     'idle' | 'created' | 'already_active' | 'cooldown'
   >('idle')
-  const [waiterCooldownUntil, setWaiterCooldownUntil] = useState<number | null>(
-    null,
-  )
+  const [waiterCooldownUntil, setWaiterCooldownUntil] = useState<number | null>(null)
+  const [feedbackPromptState, setFeedbackPromptState] =
+    useState<FeedbackPromptUiState>('idle')
+  const [feedbackPromptError, setFeedbackPromptError] = useState<string | null>(null)
+  const [feedbackDismissError, setFeedbackDismissError] = useState(false)
+  const [feedbackMapsUrl, setFeedbackMapsUrl] = useState<string | null>(null)
+  const [feedbackMapsLoading, setFeedbackMapsLoading] = useState(false)
+  const [feedbackMapsError, setFeedbackMapsError] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const qrisRequestRef = useRef(false)
   const paymentCheckRef = useRef(false)
   const activeTokenStateRef = useRef<boolean | null>(null)
+  const feedbackPromptRequestTokenRef = useRef<string | null>(null)
+  const feedbackPromptCheckedTokenRef = useRef<string | null>(null)
   const orderPaymentMethod = order?.paymentMethod
   const orderPaymentStatus = order?.paymentStatus
   const orderAttemptStatus = order?.latestAttemptStatus
@@ -227,10 +241,7 @@ export function StatusPage() {
         activeTokenStateRef.current = active
       }
     } catch (error) {
-      if (
-        error instanceof OrderRequestError &&
-        error.code === 'ORDER_NOT_FOUND'
-      ) {
+      if (error instanceof OrderRequestError && error.code === 'ORDER_NOT_FOUND') {
         setLoadState('invalid')
         return
       }
@@ -240,6 +251,101 @@ export function StatusPage() {
       setLoadState((current) => (current === 'ready' ? current : 'error'))
     }
   }, [token])
+
+  const loadFeedbackMaps = useCallback(async () => {
+    setFeedbackMapsLoading(true)
+    setFeedbackMapsError(false)
+    try {
+      const cafe = await getPublicCafeInfo()
+      setFeedbackMapsUrl(cafe?.googleMapsUrl ?? null)
+    } catch {
+      setFeedbackMapsUrl(null)
+      setFeedbackMapsError(true)
+    } finally {
+      setFeedbackMapsLoading(false)
+    }
+  }, [])
+
+  const persistFeedbackPromptDismissal = useCallback(async () => {
+    let browserMarkerFailed = false
+    try {
+      saveFeedbackPromptMarker(token, 'dismissal-pending')
+    } catch {
+      browserMarkerFailed = true
+    }
+
+    await dismissCustomerFeedbackPrompt(token)
+
+    try {
+      saveFeedbackPromptMarker(token, 'dismissed')
+    } catch {
+      browserMarkerFailed = true
+    }
+    if (browserMarkerFailed) {
+      throw new Error(teks.pages.status.feedbackDismissError)
+    }
+  }, [token])
+
+  const loadFeedbackPrompt = useCallback(async () => {
+    if (
+      !isOrderToken(token) ||
+      feedbackPromptRequestTokenRef.current === token ||
+      feedbackPromptCheckedTokenRef.current === token
+    ) {
+      return
+    }
+    feedbackPromptRequestTokenRef.current = token
+    feedbackPromptCheckedTokenRef.current = token
+    try {
+      let marker = await Promise.resolve().then(() => readFeedbackPromptMarker(token))
+      if (marker === 'dismissal-pending') {
+        setFeedbackPromptState('loading')
+        await persistFeedbackPromptDismissal()
+        marker = 'dismissed'
+      }
+
+      setFeedbackPromptState('loading')
+      const prompt = await getCustomerFeedbackPrompt(token)
+      if (prompt.feedbackSubmitted) {
+        setFeedbackPromptState('submitted')
+        try {
+          saveFeedbackPromptMarker(token, 'submitted')
+        } catch {
+          setFeedbackPromptError(teks.pages.status.feedbackBrowserMarkerError)
+        }
+        return
+      }
+      if (!prompt.showPrompt) {
+        setFeedbackPromptState('closed')
+        return
+      }
+
+      if (marker === 'dismissed') {
+        saveFeedbackPromptMarker(token, 'reopened')
+      } else if (marker !== 'reopened') {
+        saveFeedbackPromptMarker(token, 'shown')
+      }
+      setFeedbackPromptState('open')
+      void loadFeedbackMaps()
+    } catch {
+      feedbackPromptCheckedTokenRef.current = null
+      setFeedbackPromptError(teks.pages.status.feedbackPromptLoadError)
+      setFeedbackPromptState('error')
+    } finally {
+      if (feedbackPromptRequestTokenRef.current === token) {
+        feedbackPromptRequestTokenRef.current = null
+      }
+    }
+  }, [loadFeedbackMaps, persistFeedbackPromptDismissal, token])
+
+  useEffect(() => {
+    if (order?.kitchenStatus !== 'selesai') return
+
+    const timer = window.setTimeout(() => {
+      void loadFeedbackPrompt()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [loadFeedbackPrompt, order?.kitchenStatus])
 
   useEffect(() => {
     if (!isOrderToken(token)) return
@@ -278,9 +384,7 @@ export function StatusPage() {
     const timeout = window.setTimeout(() => {
       setNow(Date.now())
       setWaiterCooldownUntil(null)
-      setWaiterCallOutcome((outcome) =>
-        outcome === 'cooldown' ? 'idle' : outcome,
-      )
+      setWaiterCallOutcome((outcome) => (outcome === 'cooldown' ? 'idle' : outcome))
     }, remaining)
 
     return () => {
@@ -346,8 +450,7 @@ export function StatusPage() {
       } catch (error) {
         if (
           active &&
-          (!(error instanceof OrderRequestError) ||
-            error.code !== 'RATE_LIMITED')
+          (!(error instanceof OrderRequestError) || error.code !== 'RATE_LIMITED')
         ) {
           setServerError(teks.pages.status.paymentVerifying)
         }
@@ -381,8 +484,7 @@ export function StatusPage() {
       await refreshOrder()
     } catch (error) {
       setServerError(
-        error instanceof OrderRequestError &&
-          error.code === 'ATTEMPT_IN_PROGRESS'
+        error instanceof OrderRequestError && error.code === 'ATTEMPT_IN_PROGRESS'
           ? teks.pages.status.switchBlocked
           : error instanceof Error
             ? error.message
@@ -418,13 +520,37 @@ export function StatusPage() {
     }
   }
 
+  async function handleDismissFeedbackPrompt() {
+    setFeedbackPromptState('closed')
+    setFeedbackDismissError(false)
+    try {
+      await persistFeedbackPromptDismissal()
+    } catch {
+      setFeedbackDismissError(true)
+    }
+  }
+
+  async function handleSubmitFeedback(rating: number, comment: string) {
+    await submitCustomerFeedback(token, rating, comment)
+  }
+
+  function handleFeedbackSubmitted() {
+    try {
+      saveFeedbackPromptMarker(token, 'submitted')
+    } catch {
+      setFeedbackPromptError(teks.pages.status.feedbackBrowserMarkerError)
+    }
+  }
+
   async function handleReorder() {
     if (!order || reordering) return
     setReordering(true)
     setReorderError(null)
     try {
       const menu = await getPublicMenu()
-      const productsById = new Map(menu.products.map((product) => [product.id, product]))
+      const productsById = new Map(
+        menu.products.map((product) => [product.id, product]),
+      )
       const optionGroupsByProduct = new Map<
         string,
         Awaited<ReturnType<typeof getPublicProductOptions>>
@@ -445,7 +571,9 @@ export function StatusPage() {
         }
 
         const selections: CartOptionSelection[] = item.options.map((snapshot) => {
-          const group = optionGroups?.find((candidate) => candidate.name === snapshot.group)
+          const group = optionGroups?.find(
+            (candidate) => candidate.name === snapshot.group,
+          )
           const choice = group?.choices.find(
             (candidate) => candidate.name === snapshot.choice,
           )
@@ -463,7 +591,11 @@ export function StatusPage() {
         const line = lineFromSnapshot(item, product, selections)
         const existing = lines.findIndex((candidate) => candidate.key === line.key)
         if (existing < 0) lines.push(line)
-        else lines[existing] = { ...line, quantity: lines[existing].quantity + line.quantity }
+        else
+          lines[existing] = {
+            ...line,
+            quantity: lines[existing].quantity + line.quantity,
+          }
       }
 
       if (lines.length === 0) throw new Error(teks.pages.status.reorderUnavailable)
@@ -527,8 +659,7 @@ export function StatusPage() {
     order.paymentMethod === 'qris' &&
     order.latestAttemptStatus !== 'menunggu_pembayaran' &&
     remainingMs > 0
-  const canSwitchToCashier =
-    canRetryQris && order.cashEnabled && !switchingPayment
+  const canSwitchToCashier = canRetryQris && order.cashEnabled && !switchingPayment
 
   return (
     <main className="status-page">
@@ -568,9 +699,7 @@ export function StatusPage() {
           aria-labelledby="status-waiter-call-title"
         >
           <div>
-            <h2 id="status-waiter-call-title">
-              {teks.pages.status.callWaiterTitle}
-            </h2>
+            <h2 id="status-waiter-call-title">{teks.pages.status.callWaiterTitle}</h2>
             <p>{teks.pages.status.callWaiterDescription}</p>
           </div>
           <Button
@@ -684,10 +813,7 @@ export function StatusPage() {
             paymentStatus={order.paymentStatus}
             kitchenStatus={order.kitchenStatus}
           />
-          <Link
-            className="ui-button ui-button--secondary"
-            to={`/status/${token}/nota`}
-          >
+          <Link className="ui-button ui-button--secondary" to={`/status/${token}/nota`}>
             {teks.pages.receipt.openReceipt}
           </Link>
         </section>
@@ -790,6 +916,58 @@ export function StatusPage() {
             </Link>
           </div>
         </section>
+      ) : null}
+
+      {feedbackPromptState === 'loading' ? (
+        <p className="status-feedback__notice" role="status">
+          <Spinner label={teks.pages.status.feedbackPromptLoading} />
+        </p>
+      ) : feedbackPromptState === 'error' ? (
+        <section
+          className="status-feedback__notice"
+          aria-label={teks.pages.status.feedbackTitle}
+        >
+          <p role="alert">
+            {feedbackPromptError ?? teks.pages.status.feedbackPromptLoadError}
+          </p>
+          <Button type="button" onClick={() => void loadFeedbackPrompt()}>
+            {teks.ui.retry}
+          </Button>
+        </section>
+      ) : feedbackPromptState === 'open' ? (
+        <CustomerFeedbackPanel
+          mapsUrl={feedbackMapsUrl}
+          mapsLoading={feedbackMapsLoading}
+          mapsError={feedbackMapsError}
+          onRetryMaps={() => void loadFeedbackMaps()}
+          onClose={() => void handleDismissFeedbackPrompt()}
+          onSubmit={handleSubmitFeedback}
+          onSubmitted={handleFeedbackSubmitted}
+        />
+      ) : null}
+
+      {feedbackDismissError ? (
+        <p className="status-feedback__dismiss-error" role="alert">
+          {teks.pages.status.feedbackDismissError}{' '}
+          <button
+            className="ui-button ui-button--secondary"
+            type="button"
+            onClick={() => {
+              setFeedbackDismissError(false)
+              void persistFeedbackPromptDismissal().catch(() =>
+                setFeedbackDismissError(true),
+              )
+            }}
+          >
+            {teks.ui.retry}
+          </button>
+        </p>
+      ) : null}
+
+      {feedbackPromptError && feedbackPromptState === 'submitted' ? (
+        <p className="status-feedback__dismiss-error" role="status">
+          {feedbackPromptError}
+        </p>
       ) : null}
 
       <section className="status-items" aria-labelledby="status-items-title">

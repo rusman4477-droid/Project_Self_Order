@@ -37,6 +37,11 @@ export type CustomerWaiterCallResult =
   | { outcome: 'already_active'; status: Exclude<WaiterCallStatus, 'selesai'> }
   | { outcome: 'cooldown'; retryAfterSeconds: number }
 
+export type CustomerFeedbackPrompt = {
+  showPrompt: boolean
+  feedbackSubmitted: boolean
+}
+
 export type StaffWaiterCall = {
   id: string
   orderNumber: string
@@ -541,6 +546,67 @@ export async function getCustomerOrder(token: string): Promise<CustomerOrder> {
   return parseOrder(result.order, result.sandbox_mode)
 }
 
+export async function getCustomerFeedbackPrompt(
+  token: string,
+): Promise<CustomerFeedbackPrompt> {
+  if (!UUID_V4_PATTERN.test(token)) {
+    throw new Error('Tautan status pesanan tidak valid.')
+  }
+  const result = record(
+    await callOrderFunction('feedback-prompt', { token, action: 'check' }),
+  )
+  if (
+    typeof result.show_prompt !== 'boolean' ||
+    typeof result.feedback_submitted !== 'boolean'
+  ) {
+    throw new Error('Status prompt masukan dari server tidak valid.')
+  }
+  return {
+    showPrompt: result.show_prompt,
+    feedbackSubmitted: result.feedback_submitted,
+  }
+}
+
+export async function dismissCustomerFeedbackPrompt(token: string): Promise<void> {
+  if (!UUID_V4_PATTERN.test(token)) {
+    throw new Error('Tautan status pesanan tidak valid.')
+  }
+  const result = record(
+    await callOrderFunction('feedback-prompt', { token, action: 'dismiss' }),
+  )
+  if (result.dismissed !== true && result.feedback_submitted !== true) {
+    throw new Error('Pilihan menutup prompt belum tersimpan.')
+  }
+}
+
+export async function submitCustomerFeedback(
+  token: string,
+  rating: number,
+  comment: string,
+): Promise<void> {
+  if (!UUID_V4_PATTERN.test(token)) {
+    throw new Error('Tautan status pesanan tidak valid.')
+  }
+  if (
+    !Number.isSafeInteger(rating) ||
+    rating < 1 ||
+    rating > 5 ||
+    Array.from(comment).length > 500
+  ) {
+    throw new Error('Masukan belum valid. Periksa isian, lalu coba lagi.')
+  }
+  const result = record(
+    await callOrderFunction('submit-feedback', {
+      token,
+      rating,
+      comment,
+    }),
+  )
+  if (result.submitted !== true) {
+    throw new Error('Respons pengiriman masukan dari server tidak valid.')
+  }
+}
+
 export async function getStaffOrderReceipt(
   orderId: string,
   accessToken: string,
@@ -688,10 +754,10 @@ export async function transitionStaffWaiterCall(
   if (!UUID_V4_PATTERN.test(callId)) {
     throw new Error('ID panggilan tidak valid.')
   }
-  const { data, error } = await getSupabaseClient().rpc(
-    'transition_waiter_call',
-    { p_call_id: callId, p_next_status: nextStatus },
-  )
+  const { data, error } = await getSupabaseClient().rpc('transition_waiter_call', {
+    p_call_id: callId,
+    p_next_status: nextStatus,
+  })
   if (error) throw staffRpcError(error)
   waiterActionError(data)
 }

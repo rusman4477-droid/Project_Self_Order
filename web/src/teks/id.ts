@@ -247,6 +247,31 @@ const baseTeks = {
         pembayaran_bermasalah: 'Pembayaran bermasalah',
         lainnya: 'Alasan lainnya',
       },
+      feedbackTitle: 'Bagaimana pengalamanmu?',
+      feedbackDescription:
+        'Masukan ini sukarela. Komentar bersifat privat dan hanya dapat dibaca admin.',
+      feedbackRatingLegend: 'Pilih rating',
+      feedbackRatingOption: (rating: number) => `${rating} bintang`,
+      feedbackCommentLabel: 'Komentar privat (opsional)',
+      feedbackCommentPlaceholder: 'Tulis masukan untuk pemilik kafe',
+      feedbackCommentCount: (count: number) => `${count}/500 karakter`,
+      feedbackSubmit: 'Kirim masukan',
+      feedbackSubmitting: 'Mengirim masukan...',
+      feedbackSuccess: 'Terima kasih, masukanmu sudah terkirim.',
+      feedbackAlreadySent: 'Masukan untuk pesanan ini sudah terkirim. Terima kasih.',
+      feedbackSubmitError: 'Masukan belum terkirim. Periksa koneksi, lalu coba lagi.',
+      feedbackPromptLoading: 'Memeriksa pilihan masukan...',
+      feedbackPromptLoadError:
+        'Pilihan masukan belum bisa dimuat. Periksa koneksi, lalu coba lagi.',
+      feedbackDismissError:
+        'Panel sudah ditutup, tetapi pilihan ini belum tersimpan di server.',
+      feedbackBrowserMarkerError:
+        'Status masukan tersimpan di server, tetapi penanda browser belum tersimpan.',
+      feedbackMapsLoadError:
+        'Tautan Google Maps belum bisa dimuat. Masukan privat tetap tersedia.',
+      feedbackMapsLoading: 'Memuat tautan Google Maps...',
+      feedbackMapsRetry: 'Coba muat tautan lagi',
+      feedbackClose: 'Tutup panel masukan',
     },
     receipt: {
       title: 'Nota',
@@ -370,14 +395,11 @@ const baseTeks = {
       loadErrorTitle: 'Permintaan gagal dimuat',
       loadErrorDescription:
         'Periksa koneksi, lalu muat ulang daftar permintaan pelayan.',
-      connectionError:
-        'Pembaruan permintaan gagal. Data terakhir tetap ditampilkan.',
-      realtimeFallback:
-        'Pembaruan langsung terputus. Daftar tetap diperiksa berkala.',
+      connectionError: 'Pembaruan permintaan gagal. Data terakhir tetap ditampilkan.',
+      realtimeFallback: 'Pembaruan langsung terputus. Daftar tetap diperiksa berkala.',
       lastUpdated: 'Terakhir diperbarui',
       emptyTitle: 'Belum ada permintaan pelayan',
-      emptyDescription:
-        'Permintaan baru dari pelanggan akan tampil di sini.',
+      emptyDescription: 'Permintaan baru dari pelanggan akan tampil di sini.',
       orderNumber: 'Pesanan',
       table: 'Meja',
       time: 'Waktu permintaan',
@@ -396,8 +418,7 @@ const baseTeks = {
         diterima: 'Diterima',
         selesai: 'Selesai',
       },
-      actionError:
-        'Perubahan permintaan gagal. Perbarui daftar, lalu coba lagi.',
+      actionError: 'Perubahan permintaan gagal. Perbarui daftar, lalu coba lagi.',
     },
     adminMenu: {
       title: 'Manajemen Menu',

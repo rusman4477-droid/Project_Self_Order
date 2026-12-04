@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getCustomerOrder, getStaffOrderReceipt } from './orderData'
+import {
+  dismissCustomerFeedbackPrompt,
+  getCustomerFeedbackPrompt,
+  getCustomerOrder,
+  getStaffOrderReceipt,
+  submitCustomerFeedback,
+} from './orderData'
 
 const orderId = '123e4567-e89b-42d3-a456-426614174000'
 const token = '123e4567-e89b-42d3-a456-426614174001'
@@ -76,12 +82,13 @@ describe('order data and receipt snapshots', () => {
 
   it('uses the server receipt and Sandbox mode without calculating totals', async () => {
     configureSupabase()
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({ order: order(), sandbox_mode: true }),
-        { status: 200 },
-      ),
-    )
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ order: order(), sandbox_mode: true }), {
+          status: 200,
+        }),
+      )
     vi.stubGlobal('fetch', fetchMock)
 
     const result = await getCustomerOrder(token)
@@ -172,5 +179,95 @@ describe('order data and receipt snapshots', () => {
       'Sesi staf atau pesanan tidak valid.',
     )
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('uses the token-protected endpoint for feedback prompt state', async () => {
+    configureSupabase()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            show_prompt: true,
+            feedback_submitted: false,
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ dismissed: true, feedback_submitted: false }), {
+          status: 200,
+        }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getCustomerFeedbackPrompt(token)).resolves.toEqual({
+      showPrompt: true,
+      feedbackSubmitted: false,
+    })
+    await expect(dismissCustomerFeedbackPrompt(token)).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      'https://project.example.supabase.co/functions/v1/feedback-prompt',
+      expect.objectContaining({
+        body: JSON.stringify({ token, action: 'check' }),
+      }),
+    )
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      'https://project.example.supabase.co/functions/v1/feedback-prompt',
+      expect.objectContaining({
+        body: JSON.stringify({ token, action: 'dismiss' }),
+      }),
+    )
+  })
+
+  it('submits one rating and a private comment through the token endpoint', async () => {
+    configureSupabase()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ submitted: true }), { status: 200 }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      submitCustomerFeedback(token, 5, 'Pelayan ramah'),
+    ).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://project.example.supabase.co/functions/v1/submit-feedback',
+      expect.objectContaining({
+        body: JSON.stringify({
+          token,
+          rating: 5,
+          comment: 'Pelayan ramah',
+        }),
+      }),
+    )
+  })
+
+  it('rejects oversized feedback locally and preserves server duplicate errors', async () => {
+    configureSupabase()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 'FEEDBACK_ALREADY_SUBMITTED',
+            message: 'Sudah terkirim.',
+          },
+        }),
+        { status: 409 },
+      ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(submitCustomerFeedback(token, 3, 'x'.repeat(501))).rejects.toThrow(
+      'Masukan belum valid.',
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await expect(submitCustomerFeedback(token, 3, 'sudah')).rejects.toMatchObject({
+      code: 'FEEDBACK_ALREADY_SUBMITTED',
+    })
   })
 })

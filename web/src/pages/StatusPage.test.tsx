@@ -3,14 +3,21 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StatusPage } from './StatusPage'
-import { getPublicMenu, getPublicProductOptions } from '../services/customerData'
+import {
+  getPublicCafeInfo,
+  getPublicMenu,
+  getPublicProductOptions,
+} from '../services/customerData'
 import type { MenuProduct } from '../services/customerData'
 import {
   checkCustomerPaymentStatus,
   createCustomerWaiterCall,
   createQrisPayment,
+  dismissCustomerFeedbackPrompt,
+  getCustomerFeedbackPrompt,
   getCustomerOrder,
   OrderRequestError,
+  submitCustomerFeedback,
   switchCustomerOrderToCashier,
 } from '../services/orderData'
 import type { CustomerOrder } from '../services/orderData'
@@ -21,6 +28,8 @@ vi.mock('../services/orderData', () => ({
   checkCustomerPaymentStatus: vi.fn(),
   createCustomerWaiterCall: vi.fn(),
   createQrisPayment: vi.fn(),
+  dismissCustomerFeedbackPrompt: vi.fn(),
+  getCustomerFeedbackPrompt: vi.fn(),
   getCustomerOrder: vi.fn(),
   isOrderToken: (value: string) =>
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
@@ -33,10 +42,12 @@ vi.mock('../services/orderData', () => ({
       this.code = code
     }
   },
+  submitCustomerFeedback: vi.fn(),
   switchCustomerOrderToCashier: vi.fn(),
 }))
 
 vi.mock('../services/customerData', () => ({
+  getPublicCafeInfo: vi.fn(),
   getPublicMenu: vi.fn(),
   getPublicProductOptions: vi.fn(),
 }))
@@ -117,8 +128,24 @@ function renderStatus(path = `/status/${token}`) {
 describe('customer order status', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    window.sessionStorage.clear()
     vi.clearAllMocks()
     vi.mocked(getCustomerOrder).mockResolvedValue(order())
+    vi.mocked(getCustomerFeedbackPrompt).mockResolvedValue({
+      showPrompt: false,
+      feedbackSubmitted: false,
+    })
+    vi.mocked(dismissCustomerFeedbackPrompt).mockResolvedValue()
+    vi.mocked(submitCustomerFeedback).mockResolvedValue()
+    vi.mocked(getPublicCafeInfo).mockResolvedValue({
+      displayName: 'Makan Kuy',
+      logoUrl: null,
+      googleMapsUrl: null,
+      taxBasisPoints: 0,
+      serviceFeeBasisPoints: 0,
+      qrisEnabled: true,
+      cashEnabled: true,
+    })
     vi.mocked(createCustomerWaiterCall).mockResolvedValue({
       outcome: 'created',
       retryAfterSeconds: 120,
@@ -181,12 +208,12 @@ describe('customer order status', () => {
   it('ignores repeated waiter-call clicks while the request is in flight', async () => {
     const user = userEvent.setup()
     let resolveCall!: (
-    result: Awaited<ReturnType<typeof createCustomerWaiterCall>>,
+      result: Awaited<ReturnType<typeof createCustomerWaiterCall>>,
     ) => void
     const pendingCall = new Promise<
-    Awaited<ReturnType<typeof createCustomerWaiterCall>>
+      Awaited<ReturnType<typeof createCustomerWaiterCall>>
     >((resolve) => {
-    resolveCall = resolve
+      resolveCall = resolve
     })
     vi.mocked(createCustomerWaiterCall).mockReturnValue(pendingCall)
     renderStatus()
@@ -200,9 +227,9 @@ describe('customer order status', () => {
 
     resolveCall({ outcome: 'created', retryAfterSeconds: 120 })
     expect(
-    await screen.findByText(
-      'Panggilan terkirim. Kamu dapat meminta bantuan lagi dalam 02:00.',
-    ),
+      await screen.findByText(
+        'Panggilan terkirim. Kamu dapat meminta bantuan lagi dalam 02:00.',
+      ),
     ).toBeInTheDocument()
   })
 
@@ -214,12 +241,12 @@ describe('customer order status', () => {
     })
     renderStatus()
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Panggil Pelayan' }),
-    )
+    await user.click(await screen.findByRole('button', { name: 'Panggil Pelayan' }))
 
     expect(
-      await screen.findByText('Kamu baru saja memanggil pelayan. Coba lagi dalam 00:45.'),
+      await screen.findByText(
+        'Kamu baru saja memanggil pelayan. Coba lagi dalam 00:45.',
+      ),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Panggil Pelayan' })).toBeDisabled()
   })
@@ -244,18 +271,14 @@ describe('customer order status', () => {
   it('creates the first QRIS attempt automatically and offers a retry after failure', async () => {
     const user = userEvent.setup()
     vi.mocked(getCustomerOrder)
-      .mockResolvedValueOnce(
-        order({ latestAttemptStatus: null, qrCodeUrl: null }),
-      )
+      .mockResolvedValueOnce(order({ latestAttemptStatus: null, qrCodeUrl: null }))
       .mockResolvedValue(order({ latestAttemptStatus: 'gagal', qrCodeUrl: null }))
 
     renderStatus()
     await waitFor(() => {
       expect(createQrisPayment).toHaveBeenCalledWith(token)
     })
-    await user.click(
-      await screen.findByRole('button', { name: 'Buat QRIS baru' }),
-    )
+    await user.click(await screen.findByRole('button', { name: 'Buat QRIS baru' }))
     expect(createQrisPayment).toHaveBeenCalledTimes(2)
   })
 
@@ -263,7 +286,9 @@ describe('customer order status', () => {
     const user = userEvent.setup()
     vi.mocked(getCustomerOrder)
       .mockResolvedValueOnce(order({ latestAttemptStatus: 'gagal', qrCodeUrl: null }))
-      .mockResolvedValue(order({ paymentMethod: 'kasir', latestAttemptStatus: 'gagal' }))
+      .mockResolvedValue(
+        order({ paymentMethod: 'kasir', latestAttemptStatus: 'gagal' }),
+      )
 
     renderStatus()
     await user.click(
@@ -328,6 +353,118 @@ describe('customer order status', () => {
     expect(
       screen.getByRole('link', { name: 'Buka nota dan unduh PDF' }),
     ).toHaveAttribute('href', `/status/${token}/nota`)
+  })
+
+  it('offers the same Google Maps option on a completed order regardless of rating', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getCustomerOrder).mockResolvedValue(
+      order({
+        paymentStatus: 'lunas',
+        kitchenStatus: 'selesai',
+        paidAt: new Date().toISOString(),
+      }),
+    )
+    vi.mocked(getCustomerFeedbackPrompt).mockResolvedValue({
+      showPrompt: true,
+      feedbackSubmitted: false,
+    })
+    vi.mocked(getPublicCafeInfo).mockResolvedValue({
+      displayName: 'Makan Kuy',
+      logoUrl: null,
+      googleMapsUrl: 'https://maps.google.com/?q=Makan+Kuy',
+      taxBasisPoints: 0,
+      serviceFeeBasisPoints: 0,
+      qrisEnabled: true,
+      cashEnabled: true,
+    })
+
+    renderStatus()
+    const mapLink = await screen.findByRole('link', {
+      name: 'Tulis ulasan di Google Maps',
+    })
+    expect(mapLink).toHaveAttribute('href', 'https://maps.google.com/?q=Makan+Kuy')
+    for (const rating of [1, 2, 3, 4, 5]) {
+      await user.click(screen.getByRole('radio', { name: `${rating} bintang` }))
+      expect(mapLink).toBeInTheDocument()
+      expect(mapLink).toHaveAttribute('href', 'https://maps.google.com/?q=Makan+Kuy')
+    }
+    expect(getCustomerFeedbackPrompt).toHaveBeenCalledWith(token)
+  })
+
+  it('keeps the feedback panel visible with confirmation after submission', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getCustomerOrder).mockResolvedValue(
+      order({
+        paymentStatus: 'lunas',
+        kitchenStatus: 'selesai',
+        paidAt: new Date().toISOString(),
+      }),
+    )
+    vi.mocked(getCustomerFeedbackPrompt).mockResolvedValue({
+      showPrompt: true,
+      feedbackSubmitted: false,
+    })
+    vi.mocked(getPublicCafeInfo).mockResolvedValue({
+      displayName: 'Makan Kuy',
+      logoUrl: null,
+      googleMapsUrl: null,
+      taxBasisPoints: 0,
+      serviceFeeBasisPoints: 0,
+      qrisEnabled: true,
+      cashEnabled: true,
+    })
+
+    renderStatus()
+    const panel = await screen.findByRole('region', {
+      name: 'Bagaimana pengalamanmu?',
+    })
+    await user.click(within(panel).getByRole('radio', { name: '5 bintang' }))
+    await user.click(within(panel).getByRole('button', { name: 'Kirim masukan' }))
+
+    expect(submitCustomerFeedback).toHaveBeenCalledWith(token, 5, '')
+    expect(
+      await within(panel).findByText('Terima kasih, masukanmu sudah terkirim.'),
+    ).toBeInTheDocument()
+  })
+
+  it('reopens a dismissed prompt once and keeps it closed on the following visit', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getCustomerOrder).mockResolvedValue(
+      order({
+        paymentStatus: 'lunas',
+        kitchenStatus: 'selesai',
+        paidAt: new Date().toISOString(),
+      }),
+    )
+    vi.mocked(getCustomerFeedbackPrompt)
+      .mockResolvedValueOnce({ showPrompt: true, feedbackSubmitted: false })
+      .mockResolvedValueOnce({ showPrompt: true, feedbackSubmitted: false })
+      .mockResolvedValueOnce({ showPrompt: false, feedbackSubmitted: false })
+
+    const firstVisit = renderStatus()
+    await screen.findByRole('region', { name: 'Bagaimana pengalamanmu?' })
+    await user.click(screen.getByRole('button', { name: 'Tutup panel masukan' }))
+    await waitFor(() => {
+      expect(dismissCustomerFeedbackPrompt).toHaveBeenCalledWith(token)
+    })
+    expect(
+      screen.queryByRole('region', { name: 'Bagaimana pengalamanmu?' }),
+    ).not.toBeInTheDocument()
+    firstVisit.unmount()
+
+    const secondVisit = renderStatus()
+    expect(
+      await screen.findByRole('region', { name: 'Bagaimana pengalamanmu?' }),
+    ).toBeInTheDocument()
+    secondVisit.unmount()
+
+    renderStatus()
+    await waitFor(() => {
+      expect(getCustomerFeedbackPrompt).toHaveBeenCalledTimes(3)
+    })
+    expect(
+      screen.queryByRole('region', { name: 'Bagaimana pengalamanmu?' }),
+    ).not.toBeInTheDocument()
   })
 
   it('restores an expired order snapshot into the cart with its customer session', async () => {
