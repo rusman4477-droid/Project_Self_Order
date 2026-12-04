@@ -49,7 +49,9 @@
 
 - [x] Prompt 6.1: rating dan komentar privat berbasis token, satu masukan per pesanan, prompt selesai yang dapat ditutup dan muncul ulang sekali, serta tautan Google Maps netral.
 - [x] Tes Edge Function, SQL/RLS, rating keyboard, duplikat, retry koneksi, penutupan prompt, dan kesetaraan tautan Google Maps untuk rating 1–5.
-- [ ] Dashboard feedback dan tindak lanjut admin, di luar cakupan Prompt 6.1.
+- [x] Prompt 6.2: inbox feedback admin, prioritas rating 1–3, filter WITA, status tindak lanjut eksplisit, catatan internal, dan ringkasan nyata.
+- [x] Tes halaman admin, filter/paginasi, pembaruan tindak lanjut, guard staf, RLS anon/staf, larangan edit rating/komentar/order, batas catatan server, serta kecocokan agregat SQL.
+- [ ] Uji login langsung memakai akun lokal `staf@contoh.test` dan panggilan HTTP PostgREST masih memerlukan akun/kredensial lokal; guard UI dan kebijakan API diuji lewat UI test dan SQL RLS.
 
 ## Tahap 7: Penyempurnaan
 
