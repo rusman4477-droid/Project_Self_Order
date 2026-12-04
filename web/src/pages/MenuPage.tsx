@@ -38,34 +38,8 @@ import type { CustomerSession } from '../utils/customerSession'
 import { formatRupiah } from '../utils/format'
 import { getActiveOrderToken } from '../utils/activeOrder'
 import type { CartOptionSelection } from '../utils/cartStore'
+import { getPublicMenuPhotoUrl } from '../utils/menuPhoto'
 import './MenuPage.css'
-
-function getMenuImageUrl(imagePath: string | null): string | null {
-  if (!imagePath) return null
-
-  try {
-    const url = new URL(imagePath)
-    if (url.protocol === 'https:' || url.protocol === 'http:') {
-      return imagePath
-    }
-  } catch {
-    const projectUrl = import.meta.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '')
-    const segments = imagePath.split('/').filter(Boolean)
-    if (
-      !projectUrl ||
-      segments.length === 0 ||
-      segments.some((segment) => segment === '.' || segment === '..')
-    ) {
-      return null
-    }
-
-    return `${projectUrl}/storage/v1/object/public/menu-photos/${segments
-      .map(encodeURIComponent)
-      .join('/')}`
-  }
-
-  return null
-}
 
 function MenuSkeleton() {
   return (
@@ -190,7 +164,7 @@ function ProductCard({
   onChoose: () => void
   cartReady: boolean
 }) {
-  const imageUrl = getMenuImageUrl(product.imagePath)
+  const imageUrl = getPublicMenuPhotoUrl(product.imagePath)
   const imageAlt = teks.pages.menu.productImageAlt(product.name)
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null)
 

@@ -24,6 +24,12 @@ const AdminOrdersPage = lazy(() =>
   })),
 )
 
+const AdminMenuPage = lazy(() =>
+  import('./AdminMenuPage').then((module) => ({
+    default: module.AdminMenuPage,
+  })),
+)
+
 function AdminPage({ page }: { page: AdminPageContent }) {
   return (
     <AdminPageTitle page={page}>
@@ -159,7 +165,14 @@ function AdminRouteTree() {
             }
           />
           <Route path="pelayan" element={<AdminPage page={teks.pages.adminWaiter} />} />
-          <Route path="menu" element={<AdminPage page={teks.pages.adminMenu} />} />
+          <Route
+            path="menu"
+            element={
+              <Suspense fallback={<Spinner label={teks.pages.adminMenu.loading} />}>
+                <AdminMenuPage />
+              </Suspense>
+            }
+          />
           <Route
             path="feedback"
             element={<AdminOnlyPage page={teks.pages.adminFeedback} />}
