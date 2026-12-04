@@ -335,8 +335,8 @@
     inset: 0;
     display: block !important;
     width: 100%;
-    color: #1f2937;
-    background: #ffffff;
+    color: var(--color-text);
+    background: var(--color-bg);
     font-family: Arial, sans-serif;
   }
 
@@ -362,7 +362,7 @@
     justify-items: center;
     align-content: start;
     gap: 2mm;
-    border: 0.25mm solid #d1d5db;
+    border: 0.25mm solid var(--color-border-strong);
     padding: 2mm;
     text-align: center;
     break-inside: avoid;

@@ -5,12 +5,22 @@
   --color-text: #1f2937;
   --color-text-muted: #4b5563;
   --color-border: #e5e7eb;
+  --color-border-strong: #d1d5db;
   --color-orange: #f97316;
   --color-orange-strong: #c2410c;
   --color-orange-soft: #fff7ed;
+  --color-on-accent: #ffffff;
   --color-red: #b91c1c;
   --color-red-soft: #fef2f2;
   --color-red-border: #fecaca;
+  --color-danger-text: #991b1b;
+  --color-success-text: #166534;
+  --color-success-soft: #f0fdf4;
+  --color-success-border: #bbf7d0;
+  --color-warning-text: #92400e;
+  --color-warning-soft: #fffbeb;
+  --color-warning-border: #fde68a;
+  --color-overlay: rgb(31 41 55 / 42%);
 
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;

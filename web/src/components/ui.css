@@ -19,7 +19,7 @@
 }
 
 .ui-button--primary {
-  color: #ffffff;
+  color: var(--color-on-accent);
   background: var(--color-orange-strong);
   border-color: var(--color-orange-strong);
 }
@@ -31,7 +31,7 @@
 }
 
 .ui-button--danger {
-  color: #ffffff;
+  color: var(--color-on-accent);
   background: var(--color-red);
   border-color: var(--color-red);
 }
@@ -100,19 +100,19 @@
 }
 
 .ui-badge--success {
-  color: #166534;
-  background: #f0fdf4;
-  border-color: #bbf7d0;
+  color: var(--color-success-text);
+  background: var(--color-success-soft);
+  border-color: var(--color-success-border);
 }
 
 .ui-badge--warning {
-  color: #92400e;
-  background: #fffbeb;
-  border-color: #fde68a;
+  color: var(--color-warning-text);
+  background: var(--color-warning-soft);
+  border-color: var(--color-warning-border);
 }
 
 .ui-badge--danger {
-  color: #991b1b;
+  color: var(--color-danger-text);
   background: var(--color-red-soft);
   border-color: #fecaca;
 }
@@ -195,13 +195,13 @@
 }
 
 .ui-toast--success {
-  border-color: #bbf7d0;
-  background: #f0fdf4;
+  border-color: var(--color-success-border);
+  background: var(--color-success-soft);
 }
 
 .ui-toast--danger {
-  border-color: #fecaca;
-  color: #991b1b;
+  border-color: var(--color-red-border);
+  color: var(--color-danger-text);
   background: var(--color-red-soft);
 }
 
@@ -211,7 +211,7 @@
   z-index: 40;
   display: flex;
   align-items: flex-end;
-  background: rgb(31 41 55 / 42%);
+  background: var(--color-overlay);
 }
 
 .ui-sheet {

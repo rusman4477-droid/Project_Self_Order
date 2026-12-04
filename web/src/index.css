@@ -37,7 +37,7 @@ select {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-orange);
+  outline: 3px solid var(--color-orange-strong);
   outline-offset: 2px;
 }
 

@@ -298,7 +298,7 @@
 .admin-menu-form__textarea:focus-visible,
 .admin-menu-form select:focus-visible,
 .admin-menu-photo__input:focus-visible {
-  outline: 3px solid var(--color-orange);
+  outline: 3px solid var(--color-orange-strong);
   outline-offset: 2px;
 }
 
