@@ -40,11 +40,16 @@
 
 ## Tahap 5: Manajemen menu dan panggil pelayan
 
-- [ ] Produk, kategori, opsi, ketersediaan, dan permintaan pelayan.
+- [x] Prompt 5.1: pengelolaan produk, kategori, grup/pilihan opsi, foto, ketersediaan staf, arsip dan pemulihan.
+- [x] Tes UI menu, batas 2 MB dan format foto, RLS staf, policy Storage, serta snapshot nama/harga order lama.
+- [x] Prompt 5.2: panggilan pelanggan berbasis token, cooldown/deduplikasi server per meja, halaman pelayan dengan aksi tercatat staf, Realtime/polling, badge navigasi, dan jalur koreksi meja.
+- [x] Tes Edge Function, UI status/pelayan/keranjang, serta migrasi dan tes SQL waiter-call pada transaksi lokal yang di-rollback.
 
 ## Tahap 6: Rating privat dan feedback
 
-- [ ] Feedback pelanggan, dashboard feedback, dan tautan Google Maps yang netral.
+- [x] Prompt 6.1: rating dan komentar privat berbasis token, satu masukan per pesanan, prompt selesai yang dapat ditutup dan muncul ulang sekali, serta tautan Google Maps netral.
+- [x] Tes Edge Function, SQL/RLS, rating keyboard, duplikat, retry koneksi, penutupan prompt, dan kesetaraan tautan Google Maps untuk rating 1–5.
+- [ ] Dashboard feedback dan tindak lanjut admin, di luar cakupan Prompt 6.1.
 
 ## Tahap 7: Penyempurnaan
 

@@ -80,6 +80,20 @@
 - **Antarmuka dashboard Prompt 4.1:** ENERGY 1 / RHYTHM 1 / MOTION 1. Sidebar desktop dan tab bawah ponsel mengikuti perangkat kerja; angka badge selalu disertai label agar status tidak bergantung pada warna. Ikon tidak ditambahkan karena label navigasi sudah jelas.
 - **Akun uji Prompt 4.1:** tidak ada akun atau kata sandi dibuat/diubah selama implementasi. Uji login dengan akun nyata menunggu kredensial Supabase lokal yang dikelola pemilik.
 
+## 4 Desember 2026
+
+- **Foto menu Prompt 5.1:** memakai `createImageBitmap` dan Canvas bawaan browser untuk membatasi dimensi terpanjang ke 1600 px dan mengompres hasil sebelum unggah. Validasi klien dan batas 2 MiB serta MIME JPG/PNG/WebP di bucket sama-sama diterapkan; tidak perlu menambah dependensi.
+- **Arsip menu Prompt 5.1:** produk dan kategori yang diarsipkan dapat dipulihkan admin. Foto tetap disimpan selama arsip, sementara snapshot order lama tetap memakai nama dan harga saat transaksi.
+- **Nama kategori Prompt 5.1:** validasi UI menolak nama yang sama tanpa membedakan kapital agar kategori yang tampak identik tidak dibuat, selain constraint unik di database.
+- **Antarmuka menu Prompt 5.1:** memilih arah `framed-sheet` (seed `1381412734`) dengan warna merek Makan Kuy sebagai garis pilihan aktif; shell dashboard yang sudah ada dipertahankan. Strip waktu menu habis tidak dibuat karena tidak ada data historis pada fitur ini dan plan melarang metrik rekaan.
+- **Panggil Pelayan Prompt 5.2:** permintaan dibuat hanya melalui Edge Function berbasis token, lalu fungsi database mengunci baris meja untuk menerapkan jeda 2 menit dan deduplikasi aktif secara atomik. Permintaan yang sudah aktif dikembalikan tanpa insert; hitung mundur berasal dari sisa jeda server.
+- **Status pesanan untuk panggilan Prompt 5.2:** tombol mengikuti status terminal yang sama dengan status pesanan aktif di halaman pelanggan. Keranjang menautkan pelanggan ke status token pesanan aktif agar koreksi meja memakai aksi Panggil Pelayan tanpa menyimpan data baru di localStorage.
+- **Penanganan panggilan Prompt 5.2:** transisi staf dilakukan lewat RPC dan mencatat `auth.uid()` serta waktu. Staf yang menerima menjadi penanggung jawab untuk menyelesaikan panggilan, sesuai kolom `handled_by` dan guard database yang sudah ada.
+- **Antarmuka pelayan Prompt 5.2:** ENERGY 1 / RHYTHM 1 / MOTION 1 mengikuti shell admin dan tema yang ada. Daftar menempatkan meja, status, waktu, dan tindakan pada satu kartu agar langkah berikutnya mudah ditemukan; data realtime tetap memiliki polling 10 detik sebagai cadangan. Badge navigasi yang sudah ada dipertahankan.
+- **Feedback Prompt 6.1:** memakai tabel feedback yang sudah ada dengan `order_id` unik dan waktu `created_at`; Edge Function berbasis token memanggil fungsi database service-role yang memeriksa pesanan lunas dan selesai. Pengiriman kedua ditolak dengan konflik ramah. RLS tetap membatasi isi komentar privat ke admin; anon dan staf tidak mendapat baris feedback.
+- **Waktu prompt feedback:** dua timestamp tambahan pada `orders` mencatat penutupan pertama dan kesempatan tampil ulang. Pengecekan prompt terpisah dari polling order agar polling status tidak menghabiskan kesempatan tampil ulang. Browser menyimpan penanda per token di `sessionStorage`, bukan `localStorage`.
+- **Antarmuka feedback:** ENERGY 1 / RHYTHM 1 / MOTION 1 mengikuti identitas halaman status. Panel ditempatkan di alur halaman dan dapat ditutup tanpa modal; radio bintang memakai label teks dan fokus keyboard. Tautan Maps dibaca dari RPC pengaturan publik dan tetap berada pada posisi yang sama untuk semua rating.
+
 ## 23 November 2026
 
 - **Antrean staf Prompt 4.2:** daftar order dan snapshot item disediakan oleh RPC `get_staff_orders()` yang memeriksa login/peran, agar label meja dan rincian order dapat dibaca staf tanpa membuka akses tabel meja. Pelanggan tetap memakai Edge Function berbasis token.
