@@ -1,3 +1,5 @@
+import { getSupabaseClient } from './supabaseClient'
+
 const UUID_V4_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -97,6 +99,28 @@ export type StaffOrderReceipt = {
   cancelReason: OrderCancellationReason
   cancelNote: string | null
   receipt: OrderReceiptData
+}
+
+export type StaffOrder = {
+  id: string
+  orderNumber: string
+  customerName: string
+  tableId: string
+  tableLabel: string
+  kitchenStatus: OrderKitchenStatus
+  paymentStatus: OrderPaymentStatus
+  paymentMethod: OrderPaymentMethod
+  fulfillmentMode: OrderFulfillmentMode
+  subtotalRupiah: number
+  taxRupiah: number
+  serviceFeeRupiah: number
+  totalRupiah: number
+  createdAt: string
+  expiresAt: string
+  paidAt: string | null
+  cancelReason: OrderCancellationReason
+  cancelNote: string | null
+  items: OrderItemSnapshot[]
 }
 
 export type CreateOrderInput = {
@@ -308,6 +332,77 @@ function parseReceipt(value: unknown): OrderReceiptData {
   }
 }
 
+function parseStaffOrder(value: unknown): StaffOrder {
+  const order = record(value)
+  if (!Array.isArray(order.items)) {
+    throw new Error('Daftar item pesanan dari server tidak valid.')
+  }
+
+  const kitchenStatus =
+    order.kitchen_status === null
+      ? null
+      : enumValue(order.kitchen_status, kitchenStatuses)
+  const cancelReason =
+    order.cancel_reason === null
+      ? null
+      : enumValue(order.cancel_reason, cancellationReasons)
+  const orderNumber = string(order.order_number)
+  if (!/^[A-Z0-9-]+$/.test(orderNumber)) {
+    throw new Error('Nomor pesanan dari server tidak valid.')
+  }
+
+  return {
+    id: string(order.id),
+    orderNumber,
+    customerName: string(order.customer_name),
+    tableId: string(order.table_id),
+    tableLabel: string(order.table_label),
+    kitchenStatus,
+    paymentStatus: paymentStatus(order.payment_status),
+    paymentMethod: paymentMethod(order.payment_method),
+    fulfillmentMode: enumValue(order.fulfillment_mode, ['antar', 'counter']),
+    subtotalRupiah: integer(order.subtotal_rupiah),
+    taxRupiah: integer(order.tax_rupiah),
+    serviceFeeRupiah: integer(order.service_fee_rupiah),
+    totalRupiah: integer(order.total_rupiah),
+    createdAt: timestamp(order.created_at),
+    expiresAt: timestamp(order.expires_at),
+    paidAt: order.paid_at === null ? null : timestamp(order.paid_at),
+    cancelReason,
+    cancelNote: nullableString(order.cancel_note),
+    items: order.items.map(parseItem),
+  }
+}
+
+function staffRpcError(error: { code?: string }): OrderRequestError {
+  const code = error.code === '42501' ? 'FORBIDDEN' : 'REQUEST_FAILED'
+  const message =
+    code === 'FORBIDDEN'
+      ? 'Akun ini tidak memiliki izin untuk memproses pesanan.'
+      : 'Permintaan pesanan gagal. Periksa koneksi, lalu coba lagi.'
+  return new OrderRequestError(code, message)
+}
+
+function assertSuccessfulAction(value: unknown): void {
+  const result = record(value)
+  if (result.ok === true) return
+
+  const code = typeof result.code === 'string' ? result.code : 'REQUEST_FAILED'
+  const message =
+    code === 'ORDER_NOT_PAID'
+      ? 'Pesanan belum lunas dan tidak dapat diproses di dapur.'
+      : code === 'ORDER_NOT_CANCELLABLE'
+        ? 'Pesanan sudah berubah dan tidak dapat dibatalkan. Perbarui antrean.'
+        : code === 'INVALID_TRANSITION'
+          ? 'Status pesanan sudah berubah. Perbarui antrean sebelum mencoba lagi.'
+          : code === 'INVALID_REQUEST'
+            ? 'Alasan pembatalan belum valid.'
+            : code === 'ORDER_NOT_FOUND'
+              ? 'Pesanan tidak ditemukan. Perbarui antrean.'
+              : 'Perubahan pesanan gagal. Periksa status terbaru, lalu coba lagi.'
+  throw new OrderRequestError(code, message)
+}
+
 function parseOrder(value: unknown, sandboxMode: boolean): CustomerOrder {
   const order = record(value)
   if (!Array.isArray(order.items)) {
@@ -327,8 +422,7 @@ function parseOrder(value: unknown, sandboxMode: boolean): CustomerOrder {
     order.cancel_reason === null
       ? null
       : enumValue(order.cancel_reason, cancellationReasons)
-  const receipt =
-    order.receipt === null ? null : parseReceipt(order.receipt)
+  const receipt = order.receipt === null ? null : parseReceipt(order.receipt)
   if (typeof order.cash_enabled !== 'boolean') {
     throw new Error('Metode pembayaran dari server tidak valid.')
   }
@@ -353,8 +447,7 @@ function parseOrder(value: unknown, sandboxMode: boolean): CustomerOrder {
     taxRupiah: integer(order.tax_rupiah),
     serviceFeeRupiah: integer(order.service_fee_rupiah),
     createdAt: timestamp(order.created_at),
-    paidAt:
-      order.paid_at === null ? null : timestamp(order.paid_at),
+    paidAt: order.paid_at === null ? null : timestamp(order.paid_at),
     customerName: string(order.customer_name),
     tableId: string(order.table_id),
     tableLabel: string(order.table_label),
@@ -408,11 +501,7 @@ export async function getStaffOrderReceipt(
     throw new Error('Sesi staf atau pesanan tidak valid.')
   }
   const result = record(
-    await callOrderFunction(
-      'get-order-for-staff',
-      { order_id: orderId },
-      accessToken,
-    ),
+    await callOrderFunction('get-order-for-staff', { order_id: orderId }, accessToken),
   )
   if (typeof result.sandbox_mode !== 'boolean') {
     throw new Error('Mode pembayaran dari server tidak valid.')
@@ -441,12 +530,75 @@ export async function getStaffOrderReceipt(
   }
 }
 
+export async function getStaffOrders(): Promise<StaffOrder[]> {
+  const { data, error } = await getSupabaseClient().rpc('get_staff_orders')
+  if (error) throw staffRpcError(error)
+  if (!Array.isArray(data)) {
+    throw new Error('Daftar pesanan dari server tidak valid.')
+  }
+  return data.map(parseStaffOrder)
+}
+
+export async function markStaffOrderPaid(orderId: string): Promise<boolean> {
+  if (!UUID_V4_PATTERN.test(orderId)) {
+    throw new Error('ID pesanan tidak valid.')
+  }
+  const { data, error } = await getSupabaseClient().rpc('mark_order_paid', {
+    p_order_id: orderId,
+  })
+  if (error) throw staffRpcError(error)
+  if (typeof data !== 'boolean') {
+    throw new Error('Respons pelunasan dari server tidak valid.')
+  }
+  return data
+}
+
+export async function getStaffOrderPaymentStatus(
+  orderId: string,
+): Promise<OrderPaymentStatus> {
+  if (!UUID_V4_PATTERN.test(orderId)) {
+    throw new Error('ID pesanan tidak valid.')
+  }
+  const { data, error } = await getSupabaseClient()
+    .from('orders')
+    .select('payment_status')
+    .eq('id', orderId)
+    .maybeSingle()
+  if (error) throw staffRpcError(error)
+  if (!data) throw new OrderRequestError('ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.')
+  return paymentStatus(data.payment_status)
+}
+
+export async function transitionStaffOrder(
+  orderId: string,
+  nextStatus: Exclude<OrderKitchenStatus, null | 'dibatalkan'>,
+): Promise<void> {
+  const { data, error } = await getSupabaseClient().rpc(
+    'transition_order_kitchen_status',
+    { p_order_id: orderId, p_next_status: nextStatus },
+  )
+  if (error) throw staffRpcError(error)
+  assertSuccessfulAction(data)
+}
+
+export async function cancelStaffOrder(
+  orderId: string,
+  reason: Exclude<OrderCancellationReason, null>,
+  note: string,
+): Promise<void> {
+  const { data, error } = await getSupabaseClient().rpc('cancel_order', {
+    p_order_id: orderId,
+    p_reason: reason,
+    p_note: note,
+  })
+  if (error) throw staffRpcError(error)
+  assertSuccessfulAction(data)
+}
+
 export async function createQrisPayment(
   token: string,
 ): Promise<{ qrCodeUrl: string; expiresAt: string }> {
-  const result = record(
-    await callOrderFunction('create-qris-payment', { token }),
-  )
+  const result = record(await callOrderFunction('create-qris-payment', { token }))
   const qrCodeUrl = string(result.qr_code_url)
   if (!isQrCodeUrl(qrCodeUrl)) {
     throw new Error('Alamat QR pembayaran dari server tidak valid.')

@@ -1,4 +1,4 @@
-export const teks = {
+const baseTeks = {
   placeholder: 'Kerangka halaman. Fitur belum tersedia pada tahap ini.',
   homeLink: 'Kembali ke halaman awal',
   ui: {
@@ -167,8 +167,7 @@ export const teks = {
       heading: 'Status pesanan',
       loading: 'Memuat status pesanan...',
       loadErrorTitle: 'Status pesanan belum bisa dimuat',
-      loadErrorDescription:
-        'Periksa koneksi, lalu coba muat ulang status pesanan ini.',
+      loadErrorDescription: 'Periksa koneksi, lalu coba muat ulang status pesanan ini.',
       orderNumber: 'Nomor pesanan',
       paymentStatus: 'Status pembayaran',
       kitchenProgress: 'Progres pesanan',
@@ -194,8 +193,7 @@ export const teks = {
       readyCounter: 'Siap diambil di counter',
       completed: 'Selesai',
       cancelled: 'Pesanan dibatalkan',
-      cancelledNext:
-        'Tunjukkan nomor pesanan ini kepada staf jika kamu perlu bantuan.',
+      cancelledNext: 'Tunjukkan nomor pesanan ini kepada staf jika kamu perlu bantuan.',
       cancellationReason: 'Alasan',
       cancellationNote: 'Catatan dari staf',
       expiredTitle: 'Pesanan kedaluwarsa',
@@ -240,8 +238,7 @@ export const teks = {
       description: 'Rincian pembayaran dari pesanan yang sudah lunas.',
       loading: 'Memuat nota pesanan...',
       loadErrorTitle: 'Nota belum bisa dimuat',
-      loadErrorDescription:
-        'Periksa koneksi, lalu coba muat ulang nota pesanan ini.',
+      loadErrorDescription: 'Periksa koneksi, lalu coba muat ulang nota pesanan ini.',
       invalidToken:
         'Tautan nota tidak valid atau pesanan tidak ditemukan. Periksa alamatnya, lalu kembali ke status pesanan.',
       retryLoad: 'Coba muat ulang',
@@ -280,6 +277,75 @@ export const teks = {
     adminOrders: {
       title: 'Pesanan',
       heading: 'Pesanan',
+      boardTab: 'Antrean dapur',
+      paymentTab: 'Menunggu Pembayaran',
+      newColumn: 'Baru',
+      preparingColumn: 'Sedang disiapkan',
+      readyColumn: 'Siap',
+      viewLabel: 'Tampilan pesanan',
+      loading: 'Memuat pesanan...',
+      loadErrorTitle: 'Pesanan gagal dimuat',
+      loadErrorDescription: 'Periksa koneksi, lalu coba muat ulang antrean pesanan.',
+      connectionError: 'Koneksi pesanan gagal. Terakhir diperbarui: ',
+      realtimeFallback: 'Pembaruan langsung terputus. Pesanan tetap diperiksa berkala.',
+      lastUpdated: 'Terakhir diperbarui',
+      emptyNew: 'Belum ada pesanan lunas yang menunggu dapur.',
+      emptyPreparing: 'Belum ada pesanan yang sedang disiapkan.',
+      emptyReady: 'Belum ada pesanan siap diserahkan.',
+      emptyPayments: 'Tidak ada pembayaran kasir yang menunggu.',
+      incomingOrder: (orderNumber: string) => `Pesanan baru ${orderNumber} masuk.`,
+      newOrderIndicator: 'Baru',
+      orderTime: 'Waktu masuk',
+      customer: 'Nama',
+      table: 'Meja',
+      items: 'Pesanan',
+      paymentMethod: 'Metode pembayaran',
+      paymentStatus: 'Status pembayaran',
+      kitchenStatus: 'Status dapur',
+      total: 'Total',
+      statusLabels: {
+        baru: 'Baru',
+        sedang_disiapkan: 'Sedang disiapkan',
+        selesai: 'Selesai',
+        siapAntar: 'Siap diantar',
+        siapCounter: 'Siap diambil di counter',
+        dibatalkan: 'Dibatalkan',
+        lunas: 'Lunas',
+        menunggu_pembayaran: 'Menunggu pembayaran',
+        gagal: 'Gagal',
+        kedaluwarsa: 'Kedaluwarsa',
+        perlu_dikembalikan: 'Perlu dikembalikan',
+      },
+      notInKitchen: 'Belum masuk dapur',
+      paymentMethods: {
+        qris: 'QRIS',
+        kasir: 'Kasir',
+      },
+      beginPreparing: 'Mulai menyiapkan',
+      markReady: 'Tandai siap',
+      completeOrder: 'Selesaikan',
+      cancelOrder: 'Batalkan',
+      markPaid: 'Tandai Lunas',
+      markingPaid: 'Memeriksa pembayaran...',
+      receipt: 'Buka nota dan unduh PDF',
+      cancelTitle: 'Batalkan pesanan',
+      cancelDescription:
+        'Pilih alasan pembatalan. Pesanan lunas akan ditandai perlu dikembalikan.',
+      cancelReasonLabel: 'Alasan pembatalan',
+      cancelReasonPlaceholder: 'Pilih alasan',
+      cancelNoteLabel: 'Catatan tambahan (opsional)',
+      cancelNotePlaceholder: 'Tulis keterangan untuk pelanggan',
+      confirmCancel: 'Konfirmasi pembatalan',
+      cancelling: 'Membatalkan...',
+      expiredPayment: 'Pembayaran kedaluwarsa. Minta pelanggan membuat pesanan ulang.',
+      paidElsewhere:
+        'Status pembayaran sudah berubah. Perbarui antrean untuk melihat status terbaru.',
+      receiptLoading: 'Memuat nota...',
+      receiptError: 'Nota belum bisa dimuat. Periksa koneksi, lalu coba lagi.',
+      refreshError: 'Pembaruan gagal. Coba muat ulang antrean.',
+      actionFailed: 'Perubahan pesanan gagal. Perbarui antrean, lalu coba lagi.',
+      staffAccessRequired:
+        'Sesi staf tidak valid atau tidak memiliki akses. Masuk kembali untuk melanjutkan.',
     },
     adminWaiter: {
       title: 'Permintaan Pelayan',
@@ -310,8 +376,10 @@ export const teks = {
     loginAction: 'Masuk',
     loggingIn: 'Memeriksa akun...',
     loginFailed: 'Email atau kata sandi tidak cocok. Periksa kembali lalu coba lagi.',
-    loginNetworkError: 'Koneksi ke layanan login gagal. Periksa koneksi lalu coba lagi.',
-    configurationError: 'Layanan login belum dikonfigurasi. Hubungi pengelola aplikasi.',
+    loginNetworkError:
+      'Koneksi ke layanan login gagal. Periksa koneksi lalu coba lagi.',
+    configurationError:
+      'Layanan login belum dikonfigurasi. Hubungi pengelola aplikasi.',
     checkingSession: 'Memeriksa sesi masuk...',
     checkingRole: 'Memeriksa hak akses...',
     loadingLogin: 'Memuat halaman masuk...',
@@ -340,8 +408,7 @@ export const teks = {
     activeWaiterCount: 'panggilan aktif',
     countsLoading: 'Memuat hitungan...',
     countsUnavailable: 'Hitungan tidak tersedia',
-    countsLoadError:
-      'Hitungan navigasi gagal dimuat. Periksa koneksi, lalu coba lagi.',
+    countsLoadError: 'Hitungan navigasi gagal dimuat. Periksa koneksi, lalu coba lagi.',
     realtimeFallback:
       'Pembaruan langsung terputus. Hitungan tetap diperiksa berkala; coba muat ulang.',
   },
@@ -350,4 +417,9 @@ export const teks = {
     storageUnavailable:
       'Penyimpanan sesi tidak bisa diakses. Aktifkan penyimpanan browser, lalu coba lagi.',
   },
+} as const
+
+export const teks = {
+  ...baseTeks,
+  adminOrders: baseTeks.pages.adminOrders,
 } as const

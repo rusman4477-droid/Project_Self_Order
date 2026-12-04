@@ -18,6 +18,12 @@ const AdminLoginPage = lazy(() =>
   })),
 )
 
+const AdminOrdersPage = lazy(() =>
+  import('./AdminOrdersPage').then((module) => ({
+    default: module.AdminOrdersPage,
+  })),
+)
+
 function AdminPage({ page }: { page: AdminPageContent }) {
   return (
     <AdminPageTitle page={page}>
@@ -144,11 +150,15 @@ function AdminRouteTree() {
       />
       <Route element={<RequireAdminAuth />}>
         <Route element={<AdminLayout />}>
-          <Route index element={<AdminPage page={teks.pages.adminOrders} />} />
           <Route
-            path="pelayan"
-            element={<AdminPage page={teks.pages.adminWaiter} />}
+            index
+            element={
+              <Suspense fallback={<Spinner label={teks.pages.adminOrders.loading} />}>
+                <AdminOrdersPage />
+              </Suspense>
+            }
           />
+          <Route path="pelayan" element={<AdminPage page={teks.pages.adminWaiter} />} />
           <Route path="menu" element={<AdminPage page={teks.pages.adminMenu} />} />
           <Route
             path="feedback"
