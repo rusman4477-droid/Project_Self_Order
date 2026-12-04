@@ -79,3 +79,12 @@
 - **Hitungan navigasi dashboard:** tiga angka diambil sebagai count terhitung dari tabel order dan panggilan yang dapat dibaca role tersebut, dengan RLS tetap berlaku. Realtime memperbarui hitungan, polling 10 detik menjadi cadangan.
 - **Antarmuka dashboard Prompt 4.1:** ENERGY 1 / RHYTHM 1 / MOTION 1. Sidebar desktop dan tab bawah ponsel mengikuti perangkat kerja; angka badge selalu disertai label agar status tidak bergantung pada warna. Ikon tidak ditambahkan karena label navigasi sudah jelas.
 - **Akun uji Prompt 4.1:** tidak ada akun atau kata sandi dibuat/diubah selama implementasi. Uji login dengan akun nyata menunggu kredensial Supabase lokal yang dikelola pemilik.
+
+## 23 November 2026
+
+- **Antrean staf Prompt 4.2:** daftar order dan snapshot item disediakan oleh RPC `get_staff_orders()` yang memeriksa login/peran, agar label meja dan rincian order dapat dibaca staf tanpa membuka akses tabel meja. Pelanggan tetap memakai Edge Function berbasis token.
+- **Perubahan order Prompt 4.2:** pelunasan memakai `mark_order_paid`; perubahan dapur dan pembatalan memakai RPC yang mengunci baris sebelum memvalidasi status terbaru. Hak `INSERT`, `UPDATE`, dan `DELETE` langsung pada `orders` dicabut dari `authenticated` agar perubahan hanya terjadi lewat fungsi server.
+- **Pembatalan Prompt 4.2:** status siap masih dapat dibatalkan sesuai 12.9; sesudah selesai ditolak. Order lunas menjadi `perlu_dikembalikan`, dicatat untuk pengembalian manual di Sandbox, dan komponen nota yang sama memberi label DIBATALKAN.
+- **Sinkronisasi Prompt 4.2:** Realtime memakai perubahan tabel `orders` dengan akses staf/RLS, sementara polling 10 detik tetap berjalan sebagai cadangan. Halaman status pelanggan tidak diubah dan tetap memperbarui melalui polling 5 detik.
+- **Antarmuka Prompt 4.2:** ENERGY 1 / RHYTHM 1 / MOTION 1 mengikuti dashboard 4.1. Tiga kolom ditumpuk di ponsel, pembayaran kasir dipisahkan agar tidak masuk antrean dapur, waktu masuk ditampilkan dalam WITA, dan hierarchy kartu menempatkan identitas/item sebelum tindakan. Warna tema dipakai lewat CSS variables; bayangan ringan hanya mengangkat kartu dari latar.
+- **Ikon Prompt 4.2:** memakai `BellRing` untuk menandai order baru dan `ReceiptText` untuk akses nota; masing-masing menjelaskan status atau tindakan yang berdekatan, bukan hiasan.

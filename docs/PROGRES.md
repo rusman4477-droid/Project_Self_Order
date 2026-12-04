@@ -34,7 +34,9 @@
 - [x] Prompt 4.1: login Supabase Auth, guard dan hak akses per peran, shell navigasi responsif, tombol keluar, dan hitungan navigasi dari data order/panggilan.
 - [x] Tes UI guard untuk akses langsung, pengembalian ke rute tujuan, staf/admin, login form, hitungan berlabel, dan keluar.
 - [ ] Jalankan `supabase/tests/rls.sql` di database lokal dan uji login/logout serta halaman admin-only memakai akun uji lokal; belum dilakukan karena kredensial lokal tidak tersedia.
-- [ ] Pengelolaan status pesanan, pembayaran kasir, dan sinkronisasi.
+- [x] Prompt 4.2: antrean tiga status hanya untuk pesanan lunas, pembayaran kasir terpisah, transisi dan pembatalan server-side, nota staf, Realtime dengan polling, serta kondisi kosong/gagal.
+- [x] Tes UI antrean, pembayaran kedaluwarsa, transisi, pembatalan, dan pengumuman Realtime; tes SQL fungsi/order berjalan dalam transaksi rollback lokal.
+- [ ] Uji end-to-end dengan sesi staf, webhook QRIS, dan halaman pelanggan pada browser masih memerlukan kredensial serta pembayaran Sandbox.
 
 ## Tahap 5: Manajemen menu dan panggil pelayan
 
