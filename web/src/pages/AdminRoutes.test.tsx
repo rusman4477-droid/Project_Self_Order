@@ -161,6 +161,20 @@ describe('admin authentication and navigation', () => {
     })
   })
 
+  it('blocks staff from opening the settings route', async () => {
+    vi.mocked(useAdminAuth).mockReturnValue(authState({ session, role: 'staf' }))
+
+    renderAdmin('/admin/pengaturan')
+
+    expect(
+      await screen.findByRole('heading', { name: 'Tidak punya akses' }),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('heading', { name: 'Pengaturan' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Pengaturan' })).not.toBeInTheDocument()
+  })
+
   it('allows staff to open the menu page and shows real count labels', async () => {
     vi.mocked(useAdminAuth).mockReturnValue(authState({ session, role: 'staf' }))
 

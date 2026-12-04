@@ -42,6 +42,12 @@ const AdminFeedbackPage = lazy(() =>
   })),
 )
 
+const AdminSettingsPage = lazy(() =>
+  import('./AdminSettingsPage').then((module) => ({
+    default: module.AdminSettingsPage,
+  })),
+)
+
 function AdminPage({ page }: { page: AdminPageContent }) {
   return (
     <AdminPageTitle page={page}>
@@ -204,7 +210,9 @@ function AdminRouteTree() {
             path="feedback"
             element={
               <AdminOnlyPage page={teks.pages.adminFeedback}>
-                <Suspense fallback={<Spinner label={teks.pages.adminFeedback.loading} />}>
+                <Suspense
+                  fallback={<Spinner label={teks.pages.adminFeedback.loading} />}
+                >
                   <AdminFeedbackPage />
                 </Suspense>
               </AdminOnlyPage>
@@ -212,7 +220,15 @@ function AdminRouteTree() {
           />
           <Route
             path="pengaturan"
-            element={<AdminOnlyPage page={teks.pages.adminSettings} />}
+            element={
+              <AdminOnlyPage page={teks.pages.adminSettings}>
+                <Suspense
+                  fallback={<Spinner label={teks.pages.adminSettings.loading} />}
+                >
+                  <AdminSettingsPage />
+                </Suspense>
+              </AdminOnlyPage>
+            }
           />
           <Route path="*" element={<AdminPage page={teks.pages.invalid} />} />
         </Route>

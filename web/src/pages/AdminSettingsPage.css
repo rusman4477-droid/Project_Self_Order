@@ -1,0 +1,382 @@
+.admin-settings {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-6);
+  padding: var(--space-4);
+}
+
+.admin-settings h1,
+.admin-settings h2,
+.admin-settings h3,
+.admin-settings p {
+  margin-top: 0;
+}
+
+.admin-settings__header h1,
+.admin-settings__section-heading h2 {
+  margin-bottom: var(--space-1);
+}
+
+.admin-settings__header p,
+.admin-settings__section-heading p {
+  max-width: 48rem;
+  margin-bottom: 0;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.admin-settings__section {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-5);
+}
+
+.admin-settings__section-heading {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.admin-settings__form,
+.admin-settings__staff-create,
+.admin-settings__reset-form {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-4);
+}
+
+.admin-settings__field-grid {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-4);
+}
+
+.admin-settings__field {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: var(--space-1);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.admin-settings__field input,
+.admin-settings__field textarea,
+.admin-settings__field select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--tap-size);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-surface);
+  font: inherit;
+}
+
+.admin-settings__field input[type='file'] {
+  padding: var(--space-2);
+}
+
+.admin-settings__field input[readonly] {
+  color: var(--color-text-muted);
+  background: var(--color-catalog-bg);
+}
+
+.admin-settings__field textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.admin-settings__field small,
+.admin-settings__payment-methods small,
+.admin-settings__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.admin-settings__field-error,
+.admin-settings__error {
+  color: var(--color-red);
+  font-size: 0.875rem;
+}
+
+.admin-settings__field-error {
+  font-weight: 500;
+}
+
+.admin-settings__logo-field {
+  justify-items: start;
+}
+
+.admin-settings__logo-preview {
+  width: auto;
+  max-width: min(100%, 12rem);
+  max-height: 7rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  object-fit: contain;
+  background: var(--color-surface);
+}
+
+.admin-settings__payment-methods {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+
+.admin-settings__payment-methods legend {
+  padding-inline: var(--space-1);
+  font-weight: 600;
+}
+
+.admin-settings__payment-methods label {
+  display: flex;
+  min-height: var(--tap-size);
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 500;
+}
+
+.admin-settings__payment-methods input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--color-orange-strong);
+}
+
+.admin-settings__error,
+.admin-settings__notice {
+  margin: 0;
+}
+
+.admin-settings__notice {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.admin-settings__inline-form {
+  display: grid;
+  min-width: 0;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.admin-settings__table-list,
+.admin-settings__staff-list {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-settings__table,
+.admin-settings__staff {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-settings__table-heading,
+.admin-settings__staff-heading {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.admin-settings__table-heading h3 {
+  margin-bottom: var(--space-1);
+  font-size: 1rem;
+}
+
+.admin-settings__table-heading p {
+  margin-bottom: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-settings__staff-heading > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-settings__status {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding-inline: var(--space-2);
+  color: var(--color-text);
+  background: var(--color-catalog-bg);
+  font-size: 0.8125rem;
+}
+
+.admin-settings__status--inactive {
+  border-color: var(--color-red-border);
+  color: var(--color-red);
+  background: var(--color-red-soft);
+}
+
+.admin-settings__actions {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.admin-settings__actions .ui-button {
+  flex: 1 1 auto;
+}
+
+.admin-settings__qr {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-3);
+}
+
+.admin-settings__qr > img {
+  width: min(100%, 16rem);
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.admin-settings__qr p {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-settings__download {
+  display: inline-flex;
+  min-height: var(--tap-size);
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-surface);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.admin-settings__reset-form {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-3);
+}
+
+.admin-settings__reset-form h3 {
+  margin-bottom: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-settings__print-sheet {
+  display: none;
+}
+
+@media (min-width: 42rem) {
+  .admin-settings {
+    padding: var(--space-6);
+  }
+
+  .admin-settings__field-grid,
+  .admin-settings__staff-create {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-settings__logo-field,
+  .admin-settings__payment-methods {
+    grid-column: 1 / -1;
+  }
+
+  .admin-settings__inline-form {
+    grid-template-columns: minmax(14rem, 1fr) auto;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 8mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .admin-settings__print-sheet,
+  .admin-settings__print-sheet * {
+    visibility: visible !important;
+  }
+
+  .admin-settings__print-sheet {
+    position: absolute;
+    inset: 0;
+    display: block !important;
+    width: 100%;
+    color: #1f2937;
+    background: #ffffff;
+    font-family: Arial, sans-serif;
+  }
+
+  .admin-settings__print-sheet h1 {
+    margin: 0 0 2mm;
+    font-size: 16pt;
+  }
+
+  .admin-settings__print-sheet > p {
+    margin: 0 0 5mm;
+    font-size: 10pt;
+  }
+
+  .admin-settings__print-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4mm;
+  }
+
+  .admin-settings__print-item {
+    display: grid;
+    min-width: 0;
+    justify-items: center;
+    align-content: start;
+    gap: 2mm;
+    border: 0.25mm solid #d1d5db;
+    padding: 2mm;
+    text-align: center;
+    break-inside: avoid;
+  }
+
+  .admin-settings__print-item img {
+    width: 32mm;
+    height: 32mm;
+    image-rendering: pixelated;
+  }
+
+  .admin-settings__print-item strong,
+  .admin-settings__print-item p {
+    margin: 0;
+    font-size: 9pt;
+  }
+}
