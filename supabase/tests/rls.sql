@@ -299,7 +299,26 @@ DECLARE
   v_first text;
   v_second text;
   v_prefix text;
+  v_expected integer;
+  v_first_suffix text;
+  v_second_suffix text;
 BEGIN
+  SELECT coalesce((
+    SELECT next_number
+    FROM public.order_number_counters
+    WHERE local_order_date =
+      (statement_timestamp() AT TIME ZONE 'Asia/Makassar')::date
+  ), 1)
+  INTO v_expected;
+  v_first_suffix := v_expected::text;
+  v_second_suffix := (v_expected + 1)::text;
+  IF v_expected < 1000 THEN
+    v_first_suffix := lpad(v_first_suffix, 3, '0');
+  END IF;
+  IF v_expected + 1 < 1000 THEN
+    v_second_suffix := lpad(v_second_suffix, 3, '0');
+  END IF;
+
   v_first := public.next_order_number();
   v_second := public.next_order_number();
   v_prefix := 'MK-' || to_char(
@@ -307,8 +326,8 @@ BEGIN
     'DDMMYY'
   ) || '-';
 
-  IF v_first <> v_prefix || '001'
-     OR v_second <> v_prefix || '002' THEN
+  IF v_first <> v_prefix || v_first_suffix
+     OR v_second <> v_prefix || v_second_suffix THEN
     RAISE EXCEPTION 'GAGAL: nomor pesanan tidak berurutan atau format salah';
   END IF;
 END;
@@ -353,6 +372,7 @@ DECLARE
   v_count integer;
   v_rows integer;
   v_rejected boolean := false;
+  v_paid boolean;
 BEGIN
   SELECT count(*) INTO v_count FROM public.feedback;
   IF v_count <> 0 THEN
@@ -402,17 +422,6 @@ BEGIN
     END IF;
   END IF;
 
-  UPDATE public.orders
-  SET payment_status = 'lunas',
-      kitchen_status = 'baru',
-      paid_at = now(),
-      paid_marked_by = current_setting('makankuy_test.staff_id')::uuid
-  WHERE id = current_setting('makankuy_test.cash_order_id')::uuid;
-  GET DIAGNOSTICS v_rows = ROW_COUNT;
-  IF v_rows <> 1 THEN
-    RAISE EXCEPTION 'GAGAL: staf tidak dapat menandai pembayaran kasir lunas';
-  END IF;
-
   v_rejected := false;
   BEGIN
     UPDATE public.orders
@@ -420,9 +429,29 @@ BEGIN
         kitchen_status = 'baru',
         paid_at = now(),
         paid_marked_by = current_setting('makankuy_test.staff_id')::uuid
-    WHERE id = current_setting('makankuy_test.qris_order_id')::uuid;
+    WHERE id = current_setting('makankuy_test.cash_order_id')::uuid;
   EXCEPTION
-    WHEN raise_exception THEN
+    WHEN insufficient_privilege OR raise_exception THEN
+      v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'GAGAL: staf dapat mengubah order secara langsung tanpa RPC';
+  END IF;
+
+  v_paid := public.mark_order_paid(
+    current_setting('makankuy_test.cash_order_id')::uuid
+  );
+  IF NOT v_paid THEN
+    RAISE EXCEPTION 'GAGAL: RPC tidak dapat melunasi pembayaran kasir staf';
+  END IF;
+
+  v_rejected := false;
+  BEGIN
+    PERFORM public.mark_order_paid(
+      current_setting('makankuy_test.qris_order_id')::uuid
+    );
+  EXCEPTION
+    WHEN insufficient_privilege OR raise_exception THEN
       v_rejected := true;
   END;
   IF NOT v_rejected THEN
