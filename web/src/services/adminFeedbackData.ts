@@ -23,6 +23,19 @@ export type AdminFeedbackList = {
   totalCount: number
 }
 
+export type AdminFeedbackFilters = {
+  from: string
+  to: string
+  rating: number | 'semua'
+  status: FeedbackFollowupStatus | 'semua'
+}
+
+export type AdminFeedbackPageRequest = AdminFeedbackFilters & {
+  page: number
+}
+
+export const ADMIN_FEEDBACK_PAGE_SIZE = 20
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
@@ -104,15 +117,39 @@ function mapFeedbackRows(
   })
 }
 
-export async function getAdminFeedbackList(): Promise<AdminFeedbackList> {
-  const result = await getSupabaseClient()
+function witaBoundary(date: string): string {
+  return new Date(`${date}T00:00:00+08:00`).toISOString()
+}
+
+function nextDate(date: string): string {
+  const next = new Date(`${date}T00:00:00Z`)
+  next.setUTCDate(next.getUTCDate() + 1)
+  return next.toISOString().slice(0, 10)
+}
+
+export async function getAdminFeedbackList({
+  from,
+  to,
+  rating,
+  status: followupStatus,
+  page,
+}: AdminFeedbackPageRequest): Promise<AdminFeedbackList> {
+  const client = getSupabaseClient()
+  let query = client
     .from('feedback')
     .select(
       'id, order_id, rating, private_comment, followup_status, internal_note, followup_updated_at, created_at',
       { count: 'exact' },
     )
     .order('created_at', { ascending: false })
-    .range(0, 49)
+  if (from) query = query.gte('created_at', witaBoundary(from))
+  if (to) query = query.lt('created_at', witaBoundary(nextDate(to)))
+  if (rating !== 'semua') query = query.eq('rating', rating)
+  if (followupStatus !== 'semua') {
+    query = query.eq('followup_status', followupStatus)
+  }
+  const start = page * ADMIN_FEEDBACK_PAGE_SIZE
+  const result = await query.range(start, start + ADMIN_FEEDBACK_PAGE_SIZE - 1)
 
   if (result.error) throw result.error
   if (result.count === null) {
@@ -123,7 +160,7 @@ export async function getAdminFeedbackList(): Promise<AdminFeedbackList> {
   const orderIds = feedbackRows.map((row) => text(row.order_id, 'ID pesanan'))
   const orderResult =
     orderIds.length > 0
-      ? await getSupabaseClient()
+      ? await client
           .from('orders')
           .select('id, order_number, token')
           .in('id', orderIds)
