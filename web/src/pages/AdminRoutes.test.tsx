@@ -8,6 +8,10 @@ import { AdminRoutes } from './AdminRoutes'
 import { signInAdmin, signOutAdmin } from '../services/adminAuth'
 import { useAdminAuth } from '../services/useAdminAuth'
 
+const menuService = vi.hoisted(() => ({
+  getAdminMenuData: vi.fn(),
+}))
+
 vi.mock('../services/AdminAuthProvider', () => ({
   AdminAuthProvider: ({ children }: PropsWithChildren) => children,
 }))
@@ -19,6 +23,26 @@ vi.mock('../services/useAdminAuth', () => ({
 vi.mock('../services/adminAuth', () => ({
   signInAdmin: vi.fn(),
   signOutAdmin: vi.fn(),
+}))
+vi.mock('../services/adminMenuData', () => ({
+  archiveCategory: vi.fn(),
+  archiveProduct: vi.fn(),
+  getAdminMenuData: menuService.getAdminMenuData,
+  MenuPartialSaveError: class MenuPartialSaveError extends Error {
+    recordId: string
+    constructor(message: string, recordId: string) {
+      super(message)
+      this.recordId = recordId
+    }
+  },
+  removeMenuPhoto: vi.fn(),
+  restoreCategory: vi.fn(),
+  restoreProduct: vi.fn(),
+  saveCategory: vi.fn(),
+  saveOptionGroup: vi.fn(),
+  saveProduct: vi.fn(),
+  setProductAvailability: vi.fn(),
+  uploadMenuPhoto: vi.fn(),
 }))
 
 vi.mock('../hooks/useAdminNavigationCounts', () => ({
@@ -68,6 +92,11 @@ function renderAdmin(entry: string | { pathname: string; state?: unknown }) {
 describe('admin authentication and navigation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    menuService.getAdminMenuData.mockResolvedValue({
+      categories: [],
+      products: [],
+      optionGroups: [],
+    })
     vi.mocked(useAdminAuth).mockReturnValue(authState())
     vi.mocked(signInAdmin).mockResolvedValue(session)
     vi.mocked(signOutAdmin).mockResolvedValue()
@@ -80,35 +109,37 @@ describe('admin authentication and navigation', () => {
   it('redirects an unauthenticated direct route to login', async () => {
     renderAdmin('/admin/pelayan')
 
-    expect(await screen.findByRole('heading', { name: 'Masuk dashboard' })).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { name: 'Masuk dashboard' }),
+    ).toBeVisible()
     expect(screen.getByTestId('current-path')).toHaveTextContent('/admin/masuk')
   })
 
   it('returns an authenticated user to the requested admin route', async () => {
-    vi.mocked(useAdminAuth).mockReturnValue(
-      authState({ session, role: 'admin' }),
-    )
+    vi.mocked(useAdminAuth).mockReturnValue(authState({ session, role: 'admin' }))
 
     renderAdmin({
       pathname: '/admin/masuk',
       state: { returnTo: '/admin/menu' },
     })
 
-    expect(
-      await screen.findByRole('heading', { name: 'Manajemen menu' }),
-    ).toBeVisible()
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Manajemen menu' })).toBeVisible()
+    })
     expect(screen.getByTestId('current-path')).toHaveTextContent('/admin/menu')
   })
 
   it('shows no-access state for staff and omits admin-only navigation', async () => {
-    vi.mocked(useAdminAuth).mockReturnValue(
-      authState({ session, role: 'staf' }),
-    )
+    vi.mocked(useAdminAuth).mockReturnValue(authState({ session, role: 'staf' }))
 
     renderAdmin('/admin/feedback')
 
-    expect(await screen.findByRole('heading', { name: 'Tidak punya akses' })).toBeVisible()
-    expect(screen.queryByRole('heading', { name: 'Rating dan masukan' })).not.toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Tidak punya akses' }),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('heading', { name: 'Rating dan masukan' }),
+    ).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Feedback' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Pengaturan' })).not.toBeInTheDocument()
     await waitFor(() => {
@@ -117,13 +148,13 @@ describe('admin authentication and navigation', () => {
   })
 
   it('allows staff to open the menu page and shows real count labels', async () => {
-    vi.mocked(useAdminAuth).mockReturnValue(
-      authState({ session, role: 'staf' }),
-    )
+    vi.mocked(useAdminAuth).mockReturnValue(authState({ session, role: 'staf' }))
 
     renderAdmin('/admin/menu')
 
-    expect(await screen.findByRole('heading', { name: 'Manajemen menu' })).toBeVisible()
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Manajemen menu' })).toBeVisible()
+    })
     expect(screen.getAllByText('2 menunggu bayar')).toHaveLength(2)
     expect(screen.getAllByText('3 pesanan baru')).toHaveLength(2)
     expect(screen.getAllByText('1 panggilan aktif')).toHaveLength(2)
@@ -159,9 +190,7 @@ describe('admin authentication and navigation', () => {
 
   it('runs logout from the dashboard shell', async () => {
     const user = userEvent.setup()
-    vi.mocked(useAdminAuth).mockReturnValue(
-      authState({ session, role: 'admin' }),
-    )
+    vi.mocked(useAdminAuth).mockReturnValue(authState({ session, role: 'admin' }))
 
     renderAdmin('/admin')
     await user.click((await screen.findAllByRole('button', { name: 'Keluar' }))[0])
