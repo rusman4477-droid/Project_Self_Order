@@ -104,6 +104,25 @@ describe('admin feedback page', () => {
     ).toBeVisible()
   })
 
+  it('shows a retry action when loading fails', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getAdminFeedbackList)
+      .mockRejectedValueOnce(new Error('temporary error'))
+      .mockResolvedValue({ records: [record], totalCount: 1 })
+
+    render(
+      <MemoryRouter>
+        <AdminFeedbackPage />
+      </MemoryRouter>,
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'Masukan gagal dimuat' }),
+    ).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Coba lagi' }))
+    expect(await screen.findByText('Pelayan ramah.')).toBeVisible()
+  })
+
   it('filters by WITA dates, rating and follow-up status', async () => {
     const user = userEvent.setup()
     vi.mocked(getAdminFeedbackList).mockResolvedValue({
