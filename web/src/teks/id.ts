@@ -566,6 +566,24 @@ const baseTeks = {
     adminFeedback: {
       title: 'Rating dan Masukan',
       heading: 'Rating dan masukan',
+      description:
+        'Tinjau rating dan komentar privat untuk menentukan tindak lanjut.',
+      loading: 'Memuat masukan pelanggan...',
+      loadErrorTitle: 'Masukan gagal dimuat',
+      loadErrorDescription:
+        'Periksa koneksi dan hak akses admin, lalu coba muat ulang kotak masuk.',
+      emptyTitle: 'Belum ada masukan',
+      emptyDescription:
+        'Masukan pelanggan akan muncul di sini setelah pesanan selesai dan pelanggan mengirim rating.',
+      totalCount: (count: number) => `${count} masukan`,
+      ratingValue: (rating: number) => `${rating} dari 5 bintang`,
+      noComment: 'Pelanggan tidak menambahkan komentar.',
+      followupLabel: 'Tindak lanjut',
+      statusLabels: {
+        belum_dibaca: 'Belum dibaca',
+        sudah_dibaca: 'Sudah dibaca',
+        ditangani: 'Ditangani',
+      },
     },
     adminSettings: {
       title: 'Pengaturan',

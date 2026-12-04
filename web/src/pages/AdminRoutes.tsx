@@ -36,6 +36,12 @@ const AdminWaiterPage = lazy(() =>
   })),
 )
 
+const AdminFeedbackPage = lazy(() =>
+  import('./AdminFeedbackPage').then((module) => ({
+    default: module.AdminFeedbackPage,
+  })),
+)
+
 function AdminPage({ page }: { page: AdminPageContent }) {
   return (
     <AdminPageTitle page={page}>
@@ -74,10 +80,18 @@ function AdminAccessDenied() {
   )
 }
 
-function AdminOnlyPage({ page }: { page: AdminPageContent }) {
+function AdminOnlyPage({
+  page,
+  children,
+}: {
+  page: AdminPageContent
+  children?: ReactNode
+}) {
   const { role } = useAdminAuth()
 
-  return role === 'admin' ? <AdminPage page={page} /> : <AdminAccessDenied />
+  if (role !== 'admin') return <AdminAccessDenied />
+  if (!children) return <AdminPage page={page} />
+  return <AdminPageTitle page={page}>{children}</AdminPageTitle>
 }
 
 function RequireAdminAuth() {
@@ -188,7 +202,13 @@ function AdminRouteTree() {
           />
           <Route
             path="feedback"
-            element={<AdminOnlyPage page={teks.pages.adminFeedback} />}
+            element={
+              <AdminOnlyPage page={teks.pages.adminFeedback}>
+                <Suspense fallback={<Spinner label={teks.pages.adminFeedback.loading} />}>
+                  <AdminFeedbackPage />
+                </Suspense>
+              </AdminOnlyPage>
+            }
           />
           <Route
             path="pengaturan"
