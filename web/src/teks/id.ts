@@ -118,7 +118,8 @@ const baseTeks = {
       sessionTable: 'Meja',
       tableLocked: 'Meja terkunci setelah pesanan dikirim.',
       wrongTable:
-        'Meja salah? Tunjukkan nomor pesanan ini kepada staf untuk minta bantuan.',
+        'Jika meja pada pesanan yang sudah dikirim perlu dikoreksi, buka status pesanan untuk memanggil pelayan.',
+      openActiveOrder: 'Buka status pesanan',
       changeSession: 'Ubah',
       subtotal: 'Subtotal',
       tax: 'Pajak',
@@ -194,6 +195,21 @@ const baseTeks = {
       completed: 'Selesai',
       cancelled: 'Pesanan dibatalkan',
       cancelledNext: 'Tunjukkan nomor pesanan ini kepada staf jika kamu perlu bantuan.',
+      callWaiterTitle: 'Perlu bantuan?',
+      callWaiterDescription:
+        'Panggil pelayan jika kamu membutuhkan bantuan untuk pesanan atau koreksi meja.',
+      callWaiter: 'Panggil Pelayan',
+      callWaiterSending: 'Mengirim panggilan...',
+      callWaiterSent: 'Panggilan terkirim. Staf akan membantu di meja kamu.',
+      callWaiterSentCooldown: (time: string) =>
+        `Panggilan terkirim. Kamu dapat meminta bantuan lagi dalam ${time}.`,
+      callWaiterAlreadyActive:
+        'Permintaan kamu masih aktif dan sedang menunggu ditangani.',
+      callWaiterCooldown: (time: string) =>
+        `Kamu baru saja memanggil pelayan. Coba lagi dalam ${time}.`,
+      callWaiterError:
+        'Panggilan pelayan belum terkirim. Periksa koneksi, lalu coba lagi.',
+      callWaiterInactive: 'Pesanan ini sudah tidak aktif untuk memanggil pelayan.',
       cancellationReason: 'Alasan',
       cancellationNote: 'Catatan dari staf',
       expiredTitle: 'Pesanan kedaluwarsa',
@@ -350,6 +366,38 @@ const baseTeks = {
     adminWaiter: {
       title: 'Permintaan Pelayan',
       heading: 'Permintaan pelayan',
+      loading: 'Memuat permintaan pelayan...',
+      loadErrorTitle: 'Permintaan gagal dimuat',
+      loadErrorDescription:
+        'Periksa koneksi, lalu muat ulang daftar permintaan pelayan.',
+      connectionError:
+        'Pembaruan permintaan gagal. Data terakhir tetap ditampilkan.',
+      realtimeFallback:
+        'Pembaruan langsung terputus. Daftar tetap diperiksa berkala.',
+      lastUpdated: 'Terakhir diperbarui',
+      emptyTitle: 'Belum ada permintaan pelayan',
+      emptyDescription:
+        'Permintaan baru dari pelanggan akan tampil di sini.',
+      orderNumber: 'Pesanan',
+      table: 'Meja',
+      time: 'Waktu permintaan',
+      status: 'Status',
+      active: 'Permintaan masih aktif',
+      handledByStaff: 'Diterima oleh staf',
+      handledAt: 'Ditangani',
+      accept: 'Terima',
+      accepting: 'Menerima...',
+      complete: 'Selesai',
+      completing: 'Menyelesaikan...',
+      completeByAssignee:
+        'Panggilan ini hanya dapat diselesaikan oleh staf yang menerimanya.',
+      statusLabels: {
+        baru: 'Baru',
+        diterima: 'Diterima',
+        selesai: 'Selesai',
+      },
+      actionError:
+        'Perubahan permintaan gagal. Perbarui daftar, lalu coba lagi.',
     },
     adminMenu: {
       title: 'Manajemen Menu',

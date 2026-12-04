@@ -85,6 +85,14 @@
   line-height: var(--tap-size);
 }
 
+.cart-session__status {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-size);
+  color: var(--color-orange-strong);
+  font-weight: 700;
+}
+
 .cart-lines {
   display: grid;
   gap: 0.75rem;

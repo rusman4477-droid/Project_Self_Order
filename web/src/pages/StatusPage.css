@@ -41,6 +41,7 @@
 .status-progress,
 .status-payment,
 .status-items,
+.status-waiter-call,
 .status-invalid {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -88,6 +89,33 @@
 .status-order__total strong {
   color: var(--color-orange-strong);
   font-size: 1.25rem;
+}
+
+.status-waiter-call {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.status-waiter-call h2,
+.status-waiter-call p {
+  margin: 0;
+}
+
+.status-waiter-call h2 {
+  font-size: 1.125rem;
+}
+
+.status-waiter-call > div p {
+  margin-top: 0.25rem;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.status-waiter-call__message {
+  color: var(--color-text);
+  font-weight: 600;
+  line-height: 1.5;
 }
 
 .status-countdown {
@@ -333,7 +361,18 @@
 
   .status-progress,
   .status-payment,
-  .status-items {
+  .status-items,
+  .status-waiter-call {
     padding: 1.25rem;
+  }
+
+  .status-waiter-call {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .status-waiter-call__message,
+  .status-waiter-call > .status-inline-error {
+    grid-column: 1 / -1;
   }
 }

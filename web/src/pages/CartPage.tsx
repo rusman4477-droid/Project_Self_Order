@@ -8,7 +8,7 @@ import { getActiveTables, getPublicCartPreview } from '../services/customerData'
 import type { CartPreview } from '../services/customerData'
 import { createOrder } from '../services/orderData'
 import { teks } from '../teks/id'
-import { saveActiveOrderToken } from '../utils/activeOrder'
+import { getActiveOrderToken, saveActiveOrderToken } from '../utils/activeOrder'
 import { getCustomerSession } from '../utils/customerSession'
 import { formatRupiah } from '../utils/format'
 import './CartPage.css'
@@ -30,6 +30,7 @@ export function CartPage() {
   const products = catalog.status === 'ready' ? catalog.products : []
   const cart = useCartStore(products, catalog.status === 'ready')
   const session = useMemo(() => getCustomerSession(), [])
+  const activeOrderToken = useMemo(() => getActiveOrderToken(), [])
   const navigate = useNavigate()
   const [preview, setPreview] = useState<CartPreview | null>(null)
   const [previewSignature, setPreviewSignature] = useState('')
@@ -291,6 +292,14 @@ export function CartPage() {
           ) : null}
           <p className="cart-session__lock">{teks.pages.cart.tableLocked}</p>
           <p>{teks.pages.cart.wrongTable}</p>
+          {activeOrderToken ? (
+            <Link
+              className="cart-session__status"
+              to={`/status/${activeOrderToken}`}
+            >
+              {teks.pages.cart.openActiveOrder}
+            </Link>
+          ) : null}
         </div>
         <Link className="cart-session__change" to="/menu">
           {teks.pages.cart.changeSession}

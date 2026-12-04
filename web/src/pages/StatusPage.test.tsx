@@ -7,6 +7,7 @@ import { getPublicMenu, getPublicProductOptions } from '../services/customerData
 import type { MenuProduct } from '../services/customerData'
 import {
   checkCustomerPaymentStatus,
+  createCustomerWaiterCall,
   createQrisPayment,
   getCustomerOrder,
   OrderRequestError,
@@ -18,6 +19,7 @@ import { loadCart } from '../utils/cartStore'
 
 vi.mock('../services/orderData', () => ({
   checkCustomerPaymentStatus: vi.fn(),
+  createCustomerWaiterCall: vi.fn(),
   createQrisPayment: vi.fn(),
   getCustomerOrder: vi.fn(),
   isOrderToken: (value: string) =>
@@ -117,6 +119,10 @@ describe('customer order status', () => {
     window.localStorage.clear()
     vi.clearAllMocks()
     vi.mocked(getCustomerOrder).mockResolvedValue(order())
+    vi.mocked(createCustomerWaiterCall).mockResolvedValue({
+      outcome: 'created',
+      retryAfterSeconds: 120,
+    })
     vi.mocked(createQrisPayment).mockResolvedValue({
       qrCodeUrl: 'https://api.sandbox.midtrans.com/v2/gopay/tx/qr-code',
       expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
@@ -151,6 +157,88 @@ describe('customer order status', () => {
     expect(within(progress).getByText('Siap diantar')).toBeInTheDocument()
     expect(within(progress).getByText('Selesai')).toBeInTheDocument()
     expect(checkCustomerPaymentStatus).toHaveBeenCalledWith(token)
+  })
+
+  it('sends one waiter call and shows server cooldown confirmation', async () => {
+    const user = userEvent.setup()
+    renderStatus()
+    const button = await screen.findByRole('button', { name: 'Panggil Pelayan' })
+
+    await user.click(button)
+    await waitFor(() => {
+      expect(createCustomerWaiterCall).toHaveBeenCalledOnce()
+    })
+
+    expect(createCustomerWaiterCall).toHaveBeenCalledWith(token)
+    expect(button).toBeDisabled()
+    expect(
+      await screen.findByText(
+        'Panggilan terkirim. Kamu dapat meminta bantuan lagi dalam 02:00.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('ignores repeated waiter-call clicks while the request is in flight', async () => {
+    const user = userEvent.setup()
+    let resolveCall!: (
+    result: Awaited<ReturnType<typeof createCustomerWaiterCall>>,
+    ) => void
+    const pendingCall = new Promise<
+    Awaited<ReturnType<typeof createCustomerWaiterCall>>
+    >((resolve) => {
+    resolveCall = resolve
+    })
+    vi.mocked(createCustomerWaiterCall).mockReturnValue(pendingCall)
+    renderStatus()
+    const button = await screen.findByRole('button', { name: 'Panggil Pelayan' })
+
+    await user.click(button)
+    await waitFor(() => expect(button).toBeDisabled())
+    await user.click(button)
+
+    expect(createCustomerWaiterCall).toHaveBeenCalledOnce()
+
+    resolveCall({ outcome: 'created', retryAfterSeconds: 120 })
+    expect(
+    await screen.findByText(
+      'Panggilan terkirim. Kamu dapat meminta bantuan lagi dalam 02:00.',
+    ),
+    ).toBeInTheDocument()
+  })
+
+  it('shows a countdown and disables the waiter call while the server cooldown applies', async () => {
+    const user = userEvent.setup()
+    vi.mocked(createCustomerWaiterCall).mockResolvedValue({
+      outcome: 'cooldown',
+      retryAfterSeconds: 45,
+    })
+    renderStatus()
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Panggil Pelayan' }),
+    )
+
+    expect(
+      await screen.findByText('Kamu baru saja memanggil pelayan. Coba lagi dalam 00:45.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Panggil Pelayan' })).toBeDisabled()
+  })
+
+  it('hides the waiter call for expired, cancelled, and completed orders', async () => {
+    for (const overrides of [
+      { paymentStatus: 'kedaluwarsa' as const },
+      { paymentStatus: 'dibatalkan' as const },
+      { paymentStatus: 'lunas' as const, kitchenStatus: 'selesai' as const },
+    ]) {
+      vi.mocked(getCustomerOrder).mockResolvedValue(order(overrides))
+      const { unmount } = renderStatus()
+
+      expect(await screen.findByText('MK-181126-001')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Panggil Pelayan' }),
+      ).not.toBeInTheDocument()
+      unmount()
+    }
   })
 
   it('creates the first QRIS attempt automatically and offers a retry after failure', async () => {

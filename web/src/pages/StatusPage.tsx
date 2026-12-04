@@ -17,6 +17,7 @@ import {
   isOrderToken,
   OrderRequestError,
   switchCustomerOrderToCashier,
+  createCustomerWaiterCall,
 } from '../services/orderData'
 import type {
   CustomerOrder,
@@ -190,6 +191,14 @@ export function StatusPage() {
   const [switchingPayment, setSwitchingPayment] = useState(false)
   const [reordering, setReordering] = useState(false)
   const [reorderError, setReorderError] = useState<string | null>(null)
+  const [waiterCallBusy, setWaiterCallBusy] = useState(false)
+  const [waiterCallError, setWaiterCallError] = useState<string | null>(null)
+  const [waiterCallOutcome, setWaiterCallOutcome] = useState<
+    'idle' | 'created' | 'already_active' | 'cooldown'
+  >('idle')
+  const [waiterCooldownUntil, setWaiterCooldownUntil] = useState<number | null>(
+    null,
+  )
   const [now, setNow] = useState(() => Date.now())
   const qrisRequestRef = useRef(false)
   const paymentCheckRef = useRef(false)
@@ -260,6 +269,25 @@ export function StatusPage() {
     const interval = window.setInterval(() => setNow(Date.now()), 1_000)
     return () => window.clearInterval(interval)
   }, [orderPaymentStatus])
+
+  useEffect(() => {
+    if (waiterCooldownUntil === null) return
+
+    const remaining = Math.max(0, waiterCooldownUntil - Date.now())
+    const interval = window.setInterval(() => setNow(Date.now()), 1_000)
+    const timeout = window.setTimeout(() => {
+      setNow(Date.now())
+      setWaiterCooldownUntil(null)
+      setWaiterCallOutcome((outcome) =>
+        outcome === 'cooldown' ? 'idle' : outcome,
+      )
+    }, remaining)
+
+    return () => {
+      window.clearInterval(interval)
+      window.clearTimeout(timeout)
+    }
+  }, [waiterCooldownUntil])
 
   const startQrisPayment = useCallback(async () => {
     if (qrisRequestRef.current || !isOrderToken(token)) return
@@ -365,6 +393,31 @@ export function StatusPage() {
     }
   }
 
+  async function handleCallWaiter() {
+    if (waiterCallBusy || !isOrderToken(token)) return
+    setWaiterCallBusy(true)
+    setWaiterCallError(null)
+    setWaiterCallOutcome('idle')
+    try {
+      const result = await createCustomerWaiterCall(token)
+      setWaiterCallOutcome(result.outcome)
+      if (result.outcome === 'created' || result.outcome === 'cooldown') {
+        setWaiterCooldownUntil(Date.now() + result.retryAfterSeconds * 1_000)
+        setNow(Date.now())
+      }
+    } catch (error) {
+      setWaiterCallError(
+        error instanceof OrderRequestError && error.code === 'ORDER_NOT_ACTIVE'
+          ? teks.pages.status.callWaiterInactive
+          : error instanceof Error
+            ? error.message
+            : teks.pages.status.callWaiterError,
+      )
+    } finally {
+      setWaiterCallBusy(false)
+    }
+  }
+
   async function handleReorder() {
     if (!order || reordering) return
     setReordering(true)
@@ -465,6 +518,10 @@ export function StatusPage() {
   const isPending = order.paymentStatus === 'menunggu_pembayaran'
   const isExpired = order.paymentStatus === 'kedaluwarsa'
   const isCancelled = isCancellation(order)
+  const waiterCooldownSeconds =
+    waiterCooldownUntil === null
+      ? 0
+      : Math.max(0, Math.ceil((waiterCooldownUntil - now) / 1_000))
   const canRetryQris =
     isPending &&
     order.paymentMethod === 'qris' &&
@@ -504,6 +561,54 @@ export function StatusPage() {
           <strong>{formatRupiah(order.totalRupiah)}</strong>
         </div>
       </section>
+
+      {!isTerminalOrder(order) ? (
+        <section
+          className="status-waiter-call"
+          aria-labelledby="status-waiter-call-title"
+        >
+          <div>
+            <h2 id="status-waiter-call-title">
+              {teks.pages.status.callWaiterTitle}
+            </h2>
+            <p>{teks.pages.status.callWaiterDescription}</p>
+          </div>
+          <Button
+            type="button"
+            disabled={waiterCallBusy || waiterCooldownSeconds > 0}
+            aria-busy={waiterCallBusy}
+            onClick={() => void handleCallWaiter()}
+          >
+            {waiterCallBusy
+              ? teks.pages.status.callWaiterSending
+              : teks.pages.status.callWaiter}
+          </Button>
+          {waiterCallOutcome === 'created' ? (
+            <p className="status-waiter-call__message" role="status" aria-live="polite">
+              {waiterCooldownSeconds > 0
+                ? teks.pages.status.callWaiterSentCooldown(
+                    formatCountdown(waiterCooldownSeconds * 1_000),
+                  )
+                : teks.pages.status.callWaiterSent}
+            </p>
+          ) : waiterCallOutcome === 'already_active' ? (
+            <p className="status-waiter-call__message" role="status" aria-live="polite">
+              {teks.pages.status.callWaiterAlreadyActive}
+            </p>
+          ) : waiterCallOutcome === 'cooldown' ? (
+            <p className="status-waiter-call__message" role="status" aria-live="polite">
+              {teks.pages.status.callWaiterCooldown(
+                formatCountdown(waiterCooldownSeconds * 1_000),
+              )}
+            </p>
+          ) : null}
+          {waiterCallError ? (
+            <p className="status-inline-error" role="alert">
+              {waiterCallError}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       {serverError && loadState === 'ready' ? (
         <p className="status-notice status-notice--warning" role="status">

@@ -30,6 +30,22 @@ export type OrderKitchenStatus = (typeof kitchenStatuses)[number] | null
 export type OrderCancellationReason = (typeof cancellationReasons)[number] | null
 export type OrderPaymentMethod = 'qris' | 'kasir'
 export type OrderFulfillmentMode = 'antar' | 'counter'
+export type WaiterCallStatus = 'baru' | 'diterima' | 'selesai'
+
+export type CustomerWaiterCallResult =
+  | { outcome: 'created'; retryAfterSeconds: number }
+  | { outcome: 'already_active'; status: Exclude<WaiterCallStatus, 'selesai'> }
+  | { outcome: 'cooldown'; retryAfterSeconds: number }
+
+export type StaffWaiterCall = {
+  id: string
+  orderNumber: string
+  tableLabel: string
+  status: WaiterCallStatus
+  createdAt: string
+  handledBy: string | null
+  handledAt: string | null
+}
 
 export type OrderItemSnapshot = {
   productId: string | null
@@ -383,6 +399,38 @@ function staffRpcError(error: { code?: string }): OrderRequestError {
   return new OrderRequestError(code, message)
 }
 
+function waiterActionError(value: unknown): void {
+  const result = record(value)
+  if (result.ok === true) return
+
+  const code = typeof result.code === 'string' ? result.code : 'REQUEST_FAILED'
+  const message =
+    code === 'CALL_HANDLED_BY_OTHER'
+      ? 'Panggilan ini diterima oleh staf lain dan hanya dapat diselesaikan oleh staf tersebut.'
+      : code === 'CALL_NOT_FOUND'
+        ? 'Panggilan tidak ditemukan. Muat ulang daftar permintaan.'
+        : code === 'INVALID_TRANSITION'
+          ? 'Status panggilan sudah berubah. Muat ulang daftar permintaan.'
+          : 'Perubahan status panggilan gagal. Periksa koneksi, lalu coba lagi.'
+  throw new OrderRequestError(code, message)
+}
+
+function parseStaffWaiterCall(value: unknown): StaffWaiterCall {
+  const call = record(value)
+  if (call.handled_by !== null && typeof call.handled_by !== 'string') {
+    throw new Error('Data staf penanganan dari server tidak valid.')
+  }
+  return {
+    id: string(call.id),
+    orderNumber: string(call.order_number),
+    tableLabel: string(call.table_label),
+    status: enumValue(call.status, ['baru', 'diterima', 'selesai']),
+    createdAt: timestamp(call.created_at),
+    handledBy: nullableString(call.handled_by),
+    handledAt: call.handled_at === null ? null : timestamp(call.handled_at),
+  }
+}
+
 function assertSuccessfulAction(value: unknown): void {
   const result = record(value)
   if (result.ok === true) return
@@ -593,6 +641,59 @@ export async function cancelStaffOrder(
   })
   if (error) throw staffRpcError(error)
   assertSuccessfulAction(data)
+}
+
+export async function createCustomerWaiterCall(
+  token: string,
+): Promise<CustomerWaiterCallResult> {
+  if (!UUID_V4_PATTERN.test(token)) {
+    throw new Error('Tautan status pesanan tidak valid.')
+  }
+  const result = record(await callOrderFunction('create-waiter-call', { token }))
+  if (result.outcome === 'created' || result.outcome === 'cooldown') {
+    if (
+      typeof result.retry_after_seconds !== 'number' ||
+      !Number.isSafeInteger(result.retry_after_seconds) ||
+      result.retry_after_seconds < 1
+    ) {
+      throw new Error('Batas panggilan dari server tidak valid.')
+    }
+    return {
+      outcome: result.outcome,
+      retryAfterSeconds: result.retry_after_seconds,
+    }
+  }
+  if (
+    result.outcome === 'already_active' &&
+    (result.status === 'baru' || result.status === 'diterima')
+  ) {
+    return { outcome: result.outcome, status: result.status }
+  }
+  throw new Error('Respons panggilan pelayan dari server tidak valid.')
+}
+
+export async function getStaffWaiterCalls(): Promise<StaffWaiterCall[]> {
+  const { data, error } = await getSupabaseClient().rpc('get_staff_waiter_calls')
+  if (error) throw staffRpcError(error)
+  if (!Array.isArray(data)) {
+    throw new Error('Daftar panggilan dari server tidak valid.')
+  }
+  return data.map(parseStaffWaiterCall)
+}
+
+export async function transitionStaffWaiterCall(
+  callId: string,
+  nextStatus: Exclude<WaiterCallStatus, 'baru'>,
+): Promise<void> {
+  if (!UUID_V4_PATTERN.test(callId)) {
+    throw new Error('ID panggilan tidak valid.')
+  }
+  const { data, error } = await getSupabaseClient().rpc(
+    'transition_waiter_call',
+    { p_call_id: callId, p_next_status: nextStatus },
+  )
+  if (error) throw staffRpcError(error)
+  waiterActionError(data)
 }
 
 export async function createQrisPayment(

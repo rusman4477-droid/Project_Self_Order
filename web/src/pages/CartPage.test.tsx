@@ -8,6 +8,7 @@ import { createOrder } from '../services/orderData'
 import type { MenuProduct } from '../services/customerData'
 import { saveCustomerSession } from '../utils/customerSession'
 import { saveCart } from '../utils/cartStore'
+import { saveActiveOrderToken } from '../utils/activeOrder'
 
 vi.mock('../services/customerData', () => ({
   getActiveTables: vi.fn(),
@@ -168,5 +169,17 @@ describe('cart order submission', () => {
     expect(window.localStorage.getItem('makankuy.active-order-tokens.v1')).toBe(
       JSON.stringify([token]),
     )
+  })
+
+  it('links table-correction help to an active order status page', async () => {
+    const user = userEvent.setup()
+    saveActiveOrderToken(token)
+    renderCart()
+
+    await user.click(
+      await screen.findByRole('link', { name: 'Buka status pesanan' }),
+    )
+
+    expect(await screen.findByText(`status:${token}`)).toBeInTheDocument()
   })
 })
