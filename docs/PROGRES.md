@@ -58,6 +58,7 @@
 - [x] Prompt 7.1: pengaturan kafe, unggah logo, meja, regenerasi kode dan QR, cetak QR, serta pengelolaan akun staf khusus admin.
 - [x] Tes halaman dan layanan pengaturan, guard staf, konversi persentase ke basis poin, tujuan QR dari `VITE_PUBLIC_URL`, dan Edge Function akun staf.
 - [x] `supabase/tests/admin_settings.sql` dan seluruh tes SQL lulus dengan migrasi terbaru dioverlay dalam transaksi rollback.
+- [x] Prompt 7.3: kartu Teratas mempertahankan carousel horizontal, menyediakan tinggi judul dua baris, serta menumpuk harga dan aksi; kartu daftar menumpuk harga/aksi pada viewport maksimal 24rem agar tombol tidak terpotong. Tes katalog (11 tes), typecheck, lint, dan build lulus. Browser pada viewport 360 px mengukur stepper 136 px di dalam kartu 162 px; judul/aksi Teratas sejajar dan tombol kartu daftar berada di dalam batas kartu. Tambah/kurang mengubah jumlah dari 1 menjadi 2 lalu kembali ke 1.
 - [ ] Terapkan migrasi terbaru secara persisten pada database lokal; migrasi tidak diterapkan agar data lokal tetap utuh dan Supabase CLI tidak tersedia pada sesi QA.
 - [ ] Uji deploy `manage-staff` pada project hosted dan penyimpanan logo di Storage hosted.
 - [ ] Login aktual admin/staf, akses REST langsung dengan akun staf, QR lintas perangkat, dan deploy hosted belum diuji.
