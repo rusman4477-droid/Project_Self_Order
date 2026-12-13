@@ -69,7 +69,6 @@ function ProductAction({
   onAdd,
   onRemove,
   onChoose,
-  compact,
   cartReady,
 }: {
   product: MenuProduct
@@ -77,7 +76,6 @@ function ProductAction({
   onAdd: () => void
   onRemove: () => void
   onChoose: () => void
-  compact: boolean
   cartReady: boolean
 }) {
   if (!product.isAvailable) {
@@ -135,14 +133,14 @@ function ProductAction({
 
   return (
     <button
-      className={`menu-action ${compact ? 'menu-action--round' : 'menu-action--add'}`}
+      className="menu-action menu-action--add"
       type="button"
       aria-label={teks.pages.menu.addProduct(product.name)}
       onClick={onAdd}
       disabled={!cartReady}
     >
       <Plus aria-hidden="true" size={18} />
-      {!compact ? <span>{teks.pages.menu.addItem}</span> : null}
+      <span>{teks.pages.menu.addItem}</span>
     </button>
   )
 }
@@ -211,7 +209,6 @@ function ProductCard({
             onAdd={onAdd}
             onRemove={onRemove}
             onChoose={onChoose}
-            compact={variant === 'top'}
             cartReady={cartReady}
           />
         </div>

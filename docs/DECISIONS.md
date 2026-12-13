@@ -113,3 +113,7 @@
 - **Sinkronisasi Prompt 4.2:** Realtime memakai perubahan tabel `orders` dengan akses staf/RLS, sementara polling 10 detik tetap berjalan sebagai cadangan. Halaman status pelanggan tidak diubah dan tetap memperbarui melalui polling 5 detik.
 - **Antarmuka Prompt 4.2:** ENERGY 1 / RHYTHM 1 / MOTION 1 mengikuti dashboard 4.1. Tiga kolom ditumpuk di ponsel, pembayaran kasir dipisahkan agar tidak masuk antrean dapur, waktu masuk ditampilkan dalam WITA, dan hierarchy kartu menempatkan identitas/item sebelum tindakan. Warna tema dipakai lewat CSS variables; bayangan ringan hanya mengangkat kartu dari latar.
 - **Ikon Prompt 4.2:** memakai `BellRing` untuk menandai order baru dan `ReceiptText` untuk akses nota; masing-masing menjelaskan status atau tindakan yang berdekatan, bukan hiasan.
+
+## 13 Desember 2026
+
+- **Kartu katalog Prompt 7.3:** kartu Teratas menyisihkan tinggi maksimum dua baris untuk judul agar harga dan aksi sejajar; harga dan aksi ditumpuk, tombol tambah berlabel selebar kartu, dan stepper memakai lebar kartu. Pada layar sempit (maksimal 24rem), kartu daftar juga menumpuk harga dan aksi agar tombol tidak terpotong. Susunan ini mempertahankan keterbacaan dan area sentuh tanpa memaksakan lebar tombol melebihi kartu.

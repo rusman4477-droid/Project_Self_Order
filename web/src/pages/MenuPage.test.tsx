@@ -165,6 +165,9 @@ describe('menu catalog', () => {
     const recommendedList = screen.getByRole('list', { name: 'Rekomendasi' })
     expect(topList.className).toContain('menu-section__items--horizontal')
     expect(recommendedList.className).toContain('menu-section__items--vertical')
+    expect(
+      within(topList).getByRole('button', { name: 'Tambah Kopi Tarakan' }),
+    ).toHaveTextContent('Tambah')
     expect(screen.getByRole('list', { name: 'Menu lainnya' })).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'Tulis ulasan di Google Maps' }),
@@ -238,8 +241,17 @@ describe('menu catalog', () => {
     const user = userEvent.setup()
     const firstRender = renderMenu()
 
-    await user.click(await screen.findByRole('button', { name: 'Tambah Kopi Tarakan' }))
-    await user.click(screen.getByRole('button', { name: 'Tambah Kopi Tarakan' }))
+    const topList = await screen.findByRole('list', { name: 'Teratas' })
+    const topCard = within(topList).getByRole('listitem', { name: 'Kopi Tarakan' })
+    await user.click(
+      within(topCard).getByRole('button', { name: 'Tambah Kopi Tarakan' }),
+    )
+    expect(
+      within(topCard).getByRole('button', { name: 'Kurangi Kopi Tarakan' }),
+    ).toBeInTheDocument()
+    await user.click(
+      within(topCard).getByRole('button', { name: 'Tambah Kopi Tarakan' }),
+    )
     expect(
       screen.getByText('2', { selector: '.menu-stepper__quantity' }),
     ).toBeInTheDocument()
